@@ -1,0 +1,459 @@
+\documentclass{mooiman_memo}
+\usepackage{CJKutf8}
+\newcommand{\menuarrow}{$\rightarrow$}
+\newcommand{\plotcfts}{PlotCFTS\xspace}
+\newcommand{\qcustomplot}{QCustomPlot\xspace}
+\newcommand{\netcdf}{netCDF\xspace}
+\newcommand{\cfstandard}{Climate and Forecast 1.7 standard\xspace}
+
+\usepackage{xstring}
+\usepackage{catchfile}
+
+\newcommand\T{\rule{0pt}{2.6ex}}       % Top T
+\newcommand\B{\rule[-1.2ex]{0pt}{0pt}} % Bottom T
+\begin{document}
+\memoName{}
+\memoTo{\plotcfts users}
+\memoConfidentialUntil{}
+\memoDate{\today}
+\memoVersion{001}
+\memoFrom{Jan Mooiman}
+\memoTelephone{---}
+\memoEmail{jan.mooiman@deltares nl}
+\memoSubject{Manual of \plotcfts to plot \cfstandard compliant Time Series files}
+\memoCopy{}
+
+\mooimantitle
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/main.png}
+    \caption{Main window of PlotCFTS (\textbf{Plot} \textbf{C}limate and \textbf{F}orecast \textbf{T}ime \textbf{S}eries)}
+\end{figure}
+
+\newpage
+\tableofcontents
+
+\newpage
+%--------------------------------------------------------------------------------
+\section{Main window}
+\phantom{m}\vspace{-\baselineskip}
+\begin{figure}[H]
+    \centering
+        \includegraphics[width=0.9\textwidth]{pictures/main.png}
+    \caption{Main window of PlotCFTS (\textbf{Plot} \textbf{C}limate and \textbf{F}orecast \textbf{T}ime \textbf{S}eries)}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\section{Menu bar}
+
+%------------------------------------------------------------------------------
+\subsection{File}
+\phantom{m}\vspace{-\baselineskip}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.35\textwidth]{pictures/menu_file.png}
+    \caption{Menu \menuarrow File}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\subsubsection{Open file}
+An open file selection window will be shown where all \netcdf files with extension \ext{.nc} are listed, even if they do not meet the \cfstandard.
+If the selected file(s) does meet the Climate and Forecast standard 1.7 the file will be read and the main window will updated with the current information.
+And if there exist (on the same directory) a file with the filename in the form \file{\emph{basename}\_presel.json} then this file will be also read to show the pre-selected parameters and locations.
+%
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/menu_file_open.png}
+    \caption{Open window, to open several files which fulfil to the \cfstandard compliant Time Series file format.}
+\end{figure}
+
+If the file does not meet the \cfstandard or cannot be read due to unsupported characters a message will presented (see \autoref{fig:notcffile})
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{pictures/message_not_cf_file.png}
+    \caption{Message window when a file does not met the \cfstandard or the path contains unsupported characters.\label{fig:notcffile}}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\subsubsection{Close}
+Close all plot windows and opened files.
+
+%------------------------------------------------------------------------------
+\subsubsection{Open Pre-selection}
+Open file(s) with pre-defined selections as saved by the menu option \menu{File} \menuarrow \menu{Save Pre-selection\ldots}.
+Selecting several files at once is possible, as saving was dependent of the choice from the combobox in groupbox \menu{Select time series}.
+
+%------------------------------------------------------------------------------
+\subsubsection{Save Pre-selection}
+Save the selected parameters and locations of the main program window to an external file (JSON-format).
+This file can be read by a next session of the program \plotcfts.
+If there is a need for more pre-selections of other choices  in the combobox, see group \menu{Select time series}, they need to be saved separately.
+Concatenation of files is not supported, but can be done manually.
+Reading of multi files is supported by the \menu{File} \menuarrow \menu{Open Pre-selection\ldots} option.
+
+%------------------------------------------------------------------------------
+\subsubsection{Exit}
+To exit the application \plotcfts.
+
+%--------------------------------------------------------------------------------
+\subsection{Export}
+\phantom{m}\vspace{-\baselineskip}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.30\textwidth]{pictures/menu_export.png}
+    \caption{Menu \menuarrow Export}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\subsubsection{Export to CSV}
+Export the data selected in the main program window to a comma separated value file.
+The default file name has as basename the current date/time combination  (ex.\ \file{2018-08-08\_230049}) and as extension \ext{csv}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/menu_export_csv.png}
+    \caption{Export window to export the data as indicated in the main window of the program \plotcfts.}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\subsection{Help}
+\phantom{m}\vspace{-\baselineskip}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.2\textwidth]{pictures/menu_help.png}
+    \caption{Menu \menuarrow Help}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\subsubsection{User Manual}
+Shows the user manual
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.9\textwidth]{pictures/menu_help_user_manual.png}
+	\caption{Header of the \plotcfts user manual}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\subsubsection{About}
+Shows the about box.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{pictures/menu_help_about.png}
+    \caption{About box}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\section{Filename group}
+%--------------------------------------------------------------------------------
+\subsection{Tooltip}
+When the cursor is on the filename the tooltip will show the full path of the file, see \autoref{fig:filename_tooltip}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/group_filenames_tooltip.png}
+    \caption{List box for filenames, with tooltip.\label{fig:filename_tooltip}}
+\end{figure}
+%--------------------------------------------------------------------------------
+\subsection{Contex menu}
+When the cursor is on the filename the context menu (when pressing right mouse button) contains three options, see \autoref{fig:filename_context_menu}.
+%
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/group_filenames_context_menu.png}
+    \caption{List box for filenames, with context menu.\label{fig:filename_context_menu}}
+\end{figure}
+%
+The options are
+\begin{enumerate}
+    \item \menu{Toggle pre-selectionof parameter(s) and location(s)}\newline
+    Toggle between showing the pre-selection or not.
+    Sometimes the list boxes could be empty, this will occure if there are no pre-selections are made.
+    \item \menu{Reread file}\newline
+    File will be reread, new data is read from that file.
+    \item \menu{Close and Delete file from list}\newline
+    Close and delete the file from the listbox.
+\end{enumerate}
+
+%--------------------------------------------------------------------------------
+\section{Select time series}
+\phantom{m}\vspace{-\baselineskip}
+% file: cf_compliant_time_series.nc
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{pictures/group_select_time_series.png}
+\caption{Combobox within group \menuarrow{Select time series}}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\section{Parameter, Location, Time series selection}
+The groups \menu{Parameter, Location}  and \menu{Time series} are shown in \autoref{fig:groupplotting}:
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/group_parameter_location_time.png}
+    \caption{List boxes for the Parameter, Location and Time Series.}
+\end{figure}
+With these groups you are able to select a parameter(s) and a location(s) and the desired part of the time series.
+If no part of the time-series is selected the whole time series will be used for plotting the graph.
+A tooltip with text from the comment-attribute will appear in the parameter listbox, if the comment-attribute was added to the variable.
+
+%--------------------------------------------------------------------------------
+\section{Plotting}
+The group \menu{Plotting} is shown in \autoref{fig:groupplotting}:
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/group_plotting.png}
+    \caption{Group Plotting. \label{fig:groupplotting}}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\subsection{Button \button{New Plot}}
+\phantom{m}\vspace{-\baselineskip}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/plot.png}
+    \caption{Initial plot after pressing button \emph{New Plot}}
+\end{figure}
+See \autoref{sec:howtohandleplot} for an explanation of available options to scale and rename some items of the plot area.
+
+%--------------------------------------------------------------------------------
+\subsection{Combobox next to text \button{Add to Plot:}}
+With this combobox you are able to select a plot by its number in which an additional graph can be plotted.
+
+%--------------------------------------------------------------------------------
+\subsection{Button \button{Add to Plot}}
+When pressing this button the graph of the selected Parameter--Location will be added to the selected plot, indicated by the plot number.
+
+%--------------------------------------------------------------------------------
+\section{Global Attributes}
+Showing the main global attributes as defined in the Climate and Forecast compliant Time Series file file (\netcdf format, see \autoref{fig:globalattributes}).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/group_global_attributes.png}
+    \caption{Global attributes\label{fig:globalattributes}}
+\end{figure}
+
+%--------------------------------------------------------------------------------
+\section{Status bar}
+The status bar present the compilation date and time, the version number of the used \qcustomplot library and the progress bar when reading a file (see \autoref{fig:statusbar}).
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/status_bar.png}
+    \caption{Status bar\label{fig:statusbar}}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\section{Plot area\label{sec:howtohandleplot}}
+\subsection{Zooming}
+\phantom{m}\vspace{-\baselineskip}\begin{figure}[H]
+    \centering
+    \begin{subfigure}{0.3\textwidth}
+    \includegraphics[width=\textwidth]{pictures/plot_zoom_point_multiplication.png}
+    \caption{Point multiplication\newline}
+    \end{subfigure}
+\hfill
+    \begin{subfigure}{0.3\textwidth}
+    \includegraphics[width=\textwidth]{pictures/plot_zoom_x_axis.png}
+    \caption{$x$-axis zooming, scaled by the scroll wheel}
+    \end{subfigure}
+\hfill
+    \begin{subfigure}{0.3\textwidth}
+    \includegraphics[width=\textwidth]{pictures/plot_zoom_y_axis.png}
+    \caption{$y$-axis zooming, scaled by the scroll wheel}
+\end{subfigure}
+\caption{Several types of zooming: point multiplication, $x$-axis and $y$-axis. The zooming factor is scaled by the scroll wheel}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\subsection{Legend area}
+%------------------------------------------------------------------------------
+\subsubsection{Renaming a graph name}
+When double clicking on the legend item, the name of the graph can be changed, see \autoref{fig:selected graph}.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/plot_selected_graph.png}
+    \caption{Graph selected and edit window for graph name.\label{fig:selected graph}}
+\end{figure}
+%------------------------------------------------------------------------------
+\subsubsection{Using the context menu}
+When pressing the right mouse button in the legend area, the legend area can be moved to five pre-selected locations, these locations are:
+\begin{enumerate}
+    \item Move to top left
+    \item Move to top center
+    \item Move to top right
+    \item Move to bottom right
+    \item Move to bottom left
+\end{enumerate}
+%------------------------------------------------------------------------------
+\subsection{Select a graph}
+\phantom{m}\vspace{-\baselineskip}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/plot_context_menu.png}
+    \caption{Selected graph with context menu indicating the location in legend.\label{fig:selected graph_with_context_menu}}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\subparagraph*{Context menu}
+The context menu may have four items:
+\begin{enumerate}
+    \item \textbf{Legend item: $\ast$}\newline
+    This item cannot be selected.
+    If a graph is selected the name of the location as presented in the legend is shown.
+    This context menu entry is useful when the plot area contains a lot of graphs and the number of legend entries is larger then the legend area.
+    \item \textbf{Rescale axes}\newline
+    Selecting this item the axes will be rescaled to the bounding box of the graphs.
+    \item \textbf{Remove selected graph}\newline
+    Selecting this item will remove the selected graph from the plot area and legend.
+    \item \textbf{Print to PDF}\newline
+    Selecting this item the plot will be saved to a pdf-file.
+\end{enumerate}
+
+%------------------------------------------------------------------------------
+\subparagraph*{Double click on a selected graph}
+When a double click is given on een selected graph a message window will shown the location, time and value of the nearest point in time on the graph where the double click is performed.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/plot_double_click_selected_graph.png}
+    \caption{Selected graph by double click displays an information window containing the location, time and value of the cursor location\label{fig:double_click_selected_graph}}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\subsection{Editing labels}
+To be able to change the name of a lable, double click on the following lables:
+\begin{enumerate}
+	\item $x$-axis lable,
+	\item $y$-axis lable,
+	\item Plot title,
+	\item Legend title.
+\end{enumerate}
+
+%------------------------------------------------------------------------------
+\subsection{Multiple y-axis}
+When multiple axis are needed each y-axis label gets a prefix, this label will also be visible as prefix in the legend.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/multiple_yaxis.png}
+    \caption{Multiple y-axis, legend and y-axis labels has a prefix. \label{fig:multiple y-axis}}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\subsection{Support ISO 10646 charaters set (UTF-8)}
+The plot program support the ISO 10646 character set as seen in \autoref{fig:ChineseStation}, the location list box contains Norwegian %(Ørsvågvær)
+and Chinese %(??)
+characters.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{pictures/plotcfts_with_chinese_karakters2.png}
+    \caption{\emph{Location} list box contains Norwegian and Chinese characters. \label{fig:ChineseStation}}
+\end{figure}
+
+%------------------------------------------------------------------------------
+\section{Commandline option}
+The program can be started with the desired file as commandline option:
+\begin{symbollist}
+    \item[{-{}-ncfile}] Behind this argument the name of the \netcdf file need to be specified, including the file extension \ext{.nc}.
+\end{symbollist}
+\textbf{Example:}
+\begin{Verbatim}
+$ plotcfts --ncfile <filename>
+\end{Verbatim}
+
+%--------------------------------------------------------------------------------
+\newpage
+\section{Release Notes}
+\phantom{m}\vspace{-\baselineskip}
+%
+%--- begin light blue table ---
+\begin{longtable}{p{17mm-12pt}|p{\textwidth-17mm-12pt}}
+    %\caption{Light blue theme of table} \\%
+    \rowcolor{dblue1}
+    \textbf{Release}
+    & \textbf{Description}
+    \\
+    \topline
+    \endfirsthead
+    \rowcolor{dblue1}
+    \textbf{Release}
+    & \textbf{Description} \hfill continued from previous page
+    \\
+    \topline
+    \endhead
+    \midline
+    \multicolumn{2}{r}{continued at next page}
+    \endfoot
+    \bottomline
+    \endlastfoot
+    4.06.00  &  -  Tooltip added on the items of the parameter listbox, supplied by the comment-attribute of a variable.\\
+    4.05.02  &  -  Upgrade to QT 6.10.3.\\
+    4.05.01  &  -  Upgrade to QT 6.10.2.\\
+    4.05.00  &  -  PDF print is now scaled according the the active plot window.\\
+    4.04.03  &  -  When the \texttt{long\_name} attribute is empty or not specified, as parameter name the \texttt{standard\_name} or variable name is chosen.\\
+    4.04.02  &  -  CMake for the MSYS64/UCRT64 environment.\newline
+                -  Cleanup of code after using the GNU C++ compiler. \\
+    4.04.01  &  -  Nicer export to pdf-file with option \texttt{QCP::epAllowCosmetic} in the savePDF function.\\
+    4.04.00  &  - Support of netCDF type \texttt{int64} (NC\_INT64). \\
+    4.03.01  &  - Support of the time units string with partial seconds and a time zone, ex.: \newline
+    \small{\texttt{time:units = "seconds since 1992-10-8 15:15:42.250 -6:30" ;}} \\
+    4.03.00  &  - Support of station names as they are defined as \texttt{string}. \\
+    4.02.03  &  - When rereading the file, the time listbox is updated. \\
+    4.02.02  &  - List box selection is set to last item if selection is empty. \\
+    4.02.01  &  - Better detection of time step size (example 1.5 sec).\\
+    4.02.00  &  - Tick mark labels adjusted if timespan is less then 1 second.\\
+    &  - Upgrade to QT 6.5.0 \\
+    4.01.00  &  - Highlighted line contains dots at time-points.\\
+    4.00.00  &  - Upgrade to QT 6.4.1 \\
+    &  - Group box titles in bold. \\
+    &  - Compliant for 4k screen \\
+    3.08.00  &  - 5 \% white space around graph in plot window. \\
+    3.07.03  &  - Crash on reread file repaired. \\
+    3.07.02  &  - Check on already read file on full path, instead of filename only. \\
+    3.07.01  &  - Export to CSV file repaired. \\
+    &  - Hiding progress bar after rereading a file. \\
+    3.07.00  &  - Integer variable values are now plotted, ex.\ pump\_actual\_stage. \\
+    &  - Context menu option added. In the file listbox to reread a file. \\
+    3.06.01  &  - Some reorganization how to dected the time variable, now checking on standard\_name = 'time'. \\
+    3.06.00  &  - Upgrade to QT 5.15.2. \\
+    3.05.00  &  - Use of QCustomPlot 2.1.0. \\
+    &  - Reading of netCDF variable 'float' enabled. \\
+    3.04.00  &  - Pre-selection of time-series implemented. \\
+    3.03.00  &  - Partial selection of time series repaired. \\
+    &  - Main window increased in vertical direction. \\
+    3.02.00  &  - Location names are now trimmed, leading and trailing spaces are removed. \\
+    3.01.00  &  - All presented times are given in UTC (Temps universel coordonn\'e, Coordinated Universal Time).\\
+    3.00.00  &  - Pre-selection of parameters and locations implemented.  \\
+    &  - Multi select of input files allowed.\\
+    2.12.00  &  - Support netCDF (CF-1.5, Deltares 0.1) file of the NHI (Nederlands Hydrologisch Instrumentarium).  \\
+    &  - Strip leading and trailing spaces from parameter name. \\
+    2.11.00  &  - Memory bug repaired with respect to a reading global attribute which has a value longer then 256 characters.  \\
+    2.10.00  &  - If a part of the time series is selected, the CSV export is now correct. The time and value did not correspond.  \\
+    2.09.00  &  - Some parameters where listed without having the time-dimension. Now a parameter need the time-dimension,  to be present in Parameter listbox.  \\
+    2.08.00  &  - Export to CSV file, commas (,) in names replaced by semi-coumn (;).  \\
+    &  - Fusion style theme used, advised by QT application. \\
+    2.07.00  &  - Show main window before loading the file given via the command line arguments.  \\
+    &  - Time unit, now assigned once, so independent on the length of the time-series (a performance issue).  \\
+    2.06.00  &  - Disable reading a file with no time variable.  \\
+    2.05.00  &  - Export of \file{$\ast$.csv} file is now to start-up directory.  \\
+    2.04.00  &  - Location of selected graph added to the top of the context menu. \\
+    &  - Double click on a selected graph shows the location, time and value of the point where the cursor is when the double click is performed.  \\
+    2.03.00  &  - Plot window is approximately a quarter of the main screen. \\
+    &  - Main window size computed as percentage of the main screen. \\
+    &  - Update spinners and tooltips if no files are in the file listbox.  \\
+    2.02.02  &  - Close option added to file menu, close will close the files and exit will exiting the program.  \\
+    2.02.01  &  - Set the tooltip to the filename which is selected in the file listbox.  \\
+    2.02.00  &  - Upgrade to QT 5.12.1.  \\
+    2.01.??  &  - No information available.  \\
+\end{longtable}
+%--- end light blue table ---
+%
+
+%--------------------------------------------------------------------------------
+\section{Version control information}
+The source code is available on GitHub:
+\setgitdirectory{../.git}
+\begin{tabular}{@{}p{20mm}@{}p{0mm}p{\textwidth-20mm-24pt}}
+    \textbf{Repository} & \textbf{:} & \gitrepository \\
+    \textbf{Branch} & \textbf{:} & \gitbranch \\
+    \textbf{Hash} & \textbf{:} & \githash
+\end{tabular}
+
+%------------------------------------------------------------------------------
+\end{document}
