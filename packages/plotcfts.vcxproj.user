@@ -1,11 +1,11 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <LocalDebuggerCommandArguments>--ncfile c:\Users\janmo\checkouts\git\delta-formulation-main\src\c++\1d\test_cases\burgers_equation\viscid\dx10_dt01_nu00d1_psi2\output\burgers_eq_dx10_dt1_his.nc</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments>--ncfile c:\Users\janmo\checkouts\git\delta-formulation-main\src\c++\1d\test_cases\burgers_equation\linear_initial_condition\janm_dx050_dt05_nu00d1\output\burgers_eq_dx50_dt5_his.nc</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <LocalDebuggerCommandArguments>--ncfile c:\Users\janmo\checkouts\git\delta-formulation-main\src\c++\1d\test_cases\burgers_equation\viscid\dx10_dt01_nu00d1_psi2\output\burgers_eq_dx10_dt1_his.nc</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArguments>--ncfile c:\Users\janmo\checkouts\git\delta-formulation-main\src\c++\1d\test_cases\burgers_equation\linear_initial_condition\janm_dx050_dt05_nu00d1\output\burgers_eq_dx50_dt5_his.nc</LocalDebuggerCommandArguments>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
   <PropertyGroup Label="QtSettings" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
