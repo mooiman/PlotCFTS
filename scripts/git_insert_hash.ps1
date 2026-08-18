@@ -29,7 +29,7 @@ $SEARCHSOURCEURL  = "VCS_SOURCE_URL"
 
 # --- Git state ---
 $GitModified = ""
-if (git diff --stat origin/master) {
+if (git diff --stat origin/main) {
     $GitModified = "M-"
 }
 

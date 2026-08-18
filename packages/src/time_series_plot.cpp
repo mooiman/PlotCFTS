@@ -108,7 +108,8 @@ void TSPlot::add_data_to_plot()
 }
 void TSPlot::draw_plot(int nr_plot, QString txt, QString fname)
 {
-    parent->setWindowTitle(QString("Plot %1: %2").arg(nr_plot + 1).arg(txt));
+    QString text = getprogramstring_plotcfts() + QString(" Plot %1: %2").arg(nr_plot + 1).arg(txt);
+    parent->setWindowTitle(text);
     customPlot->resize(this->plot_width, this->plot_height);
     customPlot->show();
 
@@ -461,7 +462,7 @@ void TSPlot::axisLabelDoubleClick(QCPAxis *axis, QCPAxis::SelectablePart part)
     if (part == QCPAxis::spAxisLabel) // only react when the actual axis label is clicked, not tick label or axis backbone
     {
         bool ok;
-        QString newLabel = QInputDialog::getText(this->parent, "Axis label", "New axis label:", QLineEdit::Normal, axis->label(), &ok);
+        QString newLabel = QInputDialog::getText(this->parent, getprogramstring_plotcfts(), "New axis label:", QLineEdit::Normal, axis->label(), &ok);
         if (ok)
         {
             axis->setLabel(newLabel);
@@ -479,7 +480,8 @@ void TSPlot::legendDoubleClick(QCPLegend *legend, QCPAbstractLegendItem *item)
     {
         QCPPlottableLegendItem *plItem = qobject_cast<QCPPlottableLegendItem*>(item);
         bool ok;
-        QString newName = QInputDialog::getText(this->parent, "Graph name", "New graph name:", QLineEdit::Normal, plItem->plottable()->name(), &ok);
+
+        QString newName = QInputDialog::getText(this->parent, getprogramstring_plotcfts(), "New graph name:", QLineEdit::Normal, plItem->plottable()->name(), &ok);
         if (ok)
         {
             plItem->plottable()->setName(newName);
@@ -495,7 +497,7 @@ void TSPlot::titleDoubleClick(QMouseEvent * event)
     {
         // Set the plot title by double clicking on it
         bool ok;
-        QString newTitle = QInputDialog::getText(this->parent, "Title name", "New plot title:", QLineEdit::Normal, title->text(), &ok);
+        QString newTitle = QInputDialog::getText(this->parent, getprogramstring_plotcfts(), "New plot title:", QLineEdit::Normal, title->text(), &ok);
         if (ok)
         {
             title->setText(newTitle);
@@ -609,8 +611,8 @@ void TSPlot::graphDoubleClicked(QCPAbstractPlottable *plottable, int dataIndex)
 
     QList<QDateTime> qdt_times = tsfile->get_qdt_times();
     QString qdt = qdt_times[dataIndex].toString("yyyy-MM-dd hh:mm:ss.zzz");
-    QString message = QString("Location: %1\nTime: %2\nValue: %3").arg(plottable->name()).arg(qdt).arg(dataValue);
-    QMessageBox::information(parent, NULL, message);
+    QString message = QString("Location: %1\nTime: %2\nValue: %3").arg(plottable->name()).arg(qdt).arg(dataValue, 0, 'e', 10);
+    QMessageBox::information(parent, getprogramstring_plotcfts(), message);
 }
 
 void TSPlot::contextMenuRequest(QPoint pos)

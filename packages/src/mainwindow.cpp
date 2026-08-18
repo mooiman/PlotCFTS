@@ -303,7 +303,7 @@ void MainWindow::openFile(QFileInfo ncfile, FILE_TYPE type)
     }
     else
     {
-        QMessageBox::information(this, QObject::tr("Information"), QObject::tr("File is not opened:\n%1").arg(ncfile.absoluteFilePath()));
+        QMessageBox::information(this, getprogramstring_plotcfts(), QObject::tr("File is not opened:\n%1").arg(ncfile.absoluteFilePath()));
         this->close();
     }
     STOP_TIMER(openFile)
@@ -1089,7 +1089,7 @@ void MainWindow::about()
    source_url = getsourceurlstring_plotcfts();
    qsource_url = new QString(source_url);
 
-   msg_text = new QString("Deltares\n");
+   msg_text = new QString("Mooiman\n");
    msg_text->append("Plot Climate and Forecast compliant Time Series\n");
    msg_text->append(getversionstring_plotcfts());
    msg_text->append("\nSource: ");
@@ -1268,7 +1268,7 @@ void MainWindow::lb_filenames_selection_changed()
     QFileInfo filename(bname.append("_presel.json"));
     if (filename.exists())
     {
-        //QMessageBox::information(this, QObject::tr("Information"), QObject::tr("File exist:\n%1").arg(filename.absoluteFilePath()));
+        //QMessageBox::information(this, getprogramstring_plotcfts(), QObject::tr("File exist:\n%1").arg(filename.absoluteFilePath()));
         OpenPreSelection(tsfile, filename);
     }
     if (ierr == 0)

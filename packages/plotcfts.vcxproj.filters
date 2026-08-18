@@ -31,7 +31,9 @@
     <ClCompile Include="src\perf_timer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\plotcfts_version.cpp" />
+    <ClCompile Include="src\plotcfts_version.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\cf_time_series.h">
@@ -62,8 +64,14 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <CustomBuild Include="include\qcustomplot.h" />
-    <CustomBuild Include="include\mainwindow.h" />
-    <CustomBuild Include="include\time_series_plot.h" />
+    <CustomBuild Include="include\time_series_plot.h">
+      <Filter>Header Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="include\mainwindow.h">
+      <Filter>Header Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="include\qcustomplot.h">
+      <Filter>Header Files</Filter>
+    </CustomBuild>
   </ItemGroup>
 </Project>

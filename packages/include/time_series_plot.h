@@ -27,6 +27,7 @@
 #include "qcustomplot.h"
 #include "cf_time_series.h"
 #include "perf_timer.h"
+#include "plotcfts_version.h"
 
 
 class TSPlot : public QMainWindow
