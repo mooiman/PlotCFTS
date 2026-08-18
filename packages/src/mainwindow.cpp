@@ -61,7 +61,7 @@ MainWindow::MainWindow(QDir exec_dir_in, QDir startup_dir_in)
     mainWidget = new QWidget;
     mainWidget->setAttribute(Qt::WA_DeleteOnClose, true);
     setCentralWidget(mainWidget);
-    setWindowTitle(tr("%1 %2").arg(prg_name).arg(vers_nr));
+    setWindowTitle(QString(getprogramstring_plotcfts()) + " - " + QString(getversionstring_plotcfts()));
     icon = new QIcon(QPixmap( vsi ));
     setWindowIcon(*icon);
 
@@ -235,7 +235,7 @@ void MainWindow::openFile()
     str->append("All files (*.*)");
     list->append(*str);
 
-    fd->setWindowTitle("Open Time Series file");
+    fd->setWindowTitle(QString(getprogramstring_plotcfts()) + " - " + tr("Open Time Series file"));
     fd->setNameFilters(*list);
     fd->selectNameFilter(list->at(0));
     fd->setFileMode(QFileDialog::ExistingFiles);
@@ -269,7 +269,7 @@ void MainWindow::openFile(QFileInfo ncfile, FILE_TYPE type)
 
     if (status != NC_NOERR)
     {
-        QMessageBox::warning(this, QObject::tr("Warning"), QObject::tr("Cannot open netCDF file:\n%1\nThis filename is not supported by this Climate and Forecast time series plot program.").arg(ncfile.absoluteFilePath()));
+        QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Cannot open netCDF file:\n%1\nThis filename is not supported by this Climate and Forecast time series plot program.").arg(ncfile.absoluteFilePath()));
         return;
     }
     // If file already opened, do not open it again.
@@ -280,7 +280,7 @@ void MainWindow::openFile(QFileInfo ncfile, FILE_TYPE type)
         {
             if (QString(this->openedUgridFile[i]->fname.absoluteFilePath()) == QString(ncfile.absoluteFilePath()))
             {
-                QMessageBox::warning(this, QObject::tr("Warning"), QObject::tr("File is already opened:\n%1").arg(ncfile.absoluteFilePath()));
+                QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("File is already opened:\n%1").arg(ncfile.absoluteFilePath()));
                 return;
             }
         }
@@ -303,7 +303,7 @@ void MainWindow::openFile(QFileInfo ncfile, FILE_TYPE type)
     }
     else
     {
-        QMessageBox::information(this, getprogramstring_plotcfts(), QObject::tr("File is not opened:\n%1").arg(ncfile.absoluteFilePath()));
+        QMessageBox::information(this, QString(getprogramstring_plotcfts()) + " - Information", QObject::tr("File is not opened:\n%1").arg(ncfile.absoluteFilePath()));
         this->close();
     }
     STOP_TIMER(openFile)
@@ -319,7 +319,7 @@ void MainWindow::ExportToCSV()
     QString s = QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss");
     QString filename = s.append(".csv");
     QFileDialog * fd = new QFileDialog();
-    fd->setWindowTitle("Export to CSV file");
+    fd->setWindowTitle(QString(getprogramstring_plotcfts()) + " - " + tr("Export to CSV file"));
     fd->setNameFilter("Comma Separated Value (*.csv)");
     fd->setDirectory(_startup_dir);
     fd->selectFile(filename);
@@ -537,7 +537,7 @@ void MainWindow::OpenPreSelection()
     str->append("All files (*.*)");
     list->append(*str);
 
-    fd->setWindowTitle("Open file with pre-selections of parameters and locations");
+    fd->setWindowTitle(QString(getprogramstring_plotcfts()) + " - " + tr("Open file with pre-selections of parameters and locations"));
     fd->setNameFilters(*list);
     fd->selectNameFilter(list->at(0));
     fd->setFileMode(QFileDialog::ExistingFiles);
@@ -717,7 +717,7 @@ void MainWindow::SavePreSelection()
     QString bname = tsfile->fname.baseName();
     QString filename = bname.append("_presel.json");
     QFileDialog fd;
-    fd.setWindowTitle("Save pre-selection to file");
+    fd.setWindowTitle(QString(getprogramstring_plotcfts()) + " - " + tr("Save pre-selection to file"));
     fd.setNameFilter("pre-selection (*.json)");
     fd.setDirectory(_startup_dir);
     fd.selectFile(filename);
@@ -1094,8 +1094,7 @@ void MainWindow::about()
    msg_text->append(getversionstring_plotcfts());
    msg_text->append("\nSource: ");
    msg_text->append(getsourceurlstring_plotcfts());
-   QMessageBox::about(this, tr("About"), *msg_text);
-
+   QMessageBox::about(this, QString(getprogramstring_plotcfts()) + " - About", *msg_text);
 }
 
 void MainWindow::ShowUserManual()
@@ -1118,7 +1117,7 @@ void MainWindow::ShowUserManual()
     }
     else
     {
-        QMessageBox::warning(NULL, QObject::tr("Warning"), QObject::tr("Cannot open file: %1").arg(user_manual));
+        QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Cannot open file: %1").arg(user_manual));
     }
 }
 /* @@-------------------------------------------------
@@ -1168,7 +1167,7 @@ void MainWindow::loadFile(const QString &fileName)
 {
     QFile file(fileName);
     if (!file.open(QFile::ReadOnly | QFile::Text)) {
-        QMessageBox::warning(this, tr("Application"),
+        QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning",
                              tr("Cannot read file %1:\n%2.")
                              .arg(fileName)
                              .arg(file.errorString()));
@@ -1268,7 +1267,7 @@ void MainWindow::lb_filenames_selection_changed()
     QFileInfo filename(bname.append("_presel.json"));
     if (filename.exists())
     {
-        //QMessageBox::information(this, getprogramstring_plotcfts(), QObject::tr("File exist:\n%1").arg(filename.absoluteFilePath()));
+        //QMessageBox::information(this, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("File exist:\n%1").arg(filename.absoluteFilePath()));
         OpenPreSelection(tsfile, filename);
     }
     if (ierr == 0)

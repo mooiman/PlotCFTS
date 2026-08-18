@@ -108,7 +108,7 @@ void TSPlot::add_data_to_plot()
 }
 void TSPlot::draw_plot(int nr_plot, QString txt, QString fname)
 {
-    QString text = getprogramstring_plotcfts() + QString(" Plot %1: %2").arg(nr_plot + 1).arg(txt);
+    QString text = QString(getprogramstring_plotcfts()) + " - " + QString(" Plot %1: %2").arg(nr_plot + 1).arg(txt);
     parent->setWindowTitle(text);
     customPlot->resize(this->plot_width, this->plot_height);
     customPlot->show();
@@ -612,7 +612,7 @@ void TSPlot::graphDoubleClicked(QCPAbstractPlottable *plottable, int dataIndex)
     QList<QDateTime> qdt_times = tsfile->get_qdt_times();
     QString qdt = qdt_times[dataIndex].toString("yyyy-MM-dd hh:mm:ss.zzz");
     QString message = QString("Location: %1\nTime: %2\nValue: %3").arg(plottable->name()).arg(qdt).arg(dataValue, 0, 'e', 10);
-    QMessageBox::information(parent, getprogramstring_plotcfts(), message);
+    QMessageBox::information(parent, QString(getprogramstring_plotcfts()) + " - Information", message);
 }
 
 void TSPlot::contextMenuRequest(QPoint pos)
@@ -667,7 +667,7 @@ void TSPlot::contextMenuSaveAsPDF()
     QString s = QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss");
     QString filename = s.append(".pdf");
     QFileDialog * fd = new QFileDialog();
-    fd->setWindowTitle("Save PDF file");
+    fd->setWindowTitle(QString(getprogramstring_plotcfts()) + " - " + tr("Save PDF file"));
     fd->setNameFilter("PDF-format (*.pdf)");
     fd->selectFile(filename);
     fd->setAcceptMode(QFileDialog::AcceptSave);

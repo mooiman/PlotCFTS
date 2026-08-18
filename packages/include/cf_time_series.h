@@ -22,6 +22,8 @@
 #ifndef TSFILE_H
 #define TSFILE_H
 
+#include "plotcfts_version.h"
+
 #include <boost/algorithm/string/trim.hpp>
 
 typedef enum{

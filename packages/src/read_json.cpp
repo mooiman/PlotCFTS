@@ -35,7 +35,10 @@ using c++11 regular expression functionality.
 #include <vector>
 #include <iostream>
 #include <string>
+
 #include "read_json.h"
+#include "plotcfts_version.h"
+
 #include <QtWidgets/QMessageBox>
 
 struct Getter
@@ -77,7 +80,7 @@ struct Getter
             //cout << e.what() << endl;
             QString msg = QString::fromStdString(e.what()).trimmed();
 #if defined DEBUG
-            QMessageBox::warning(0, "DEBUG: READ_JSON::prop_get_json", QString("%1").arg(msg));
+            QMessageBox::warning(0, QString(getprogramstring_plotcfts()) + " - DEBUG: READ_JSON::prop_get_json", QString("%1").arg(msg));
 #endif
         }
     }
@@ -96,7 +99,7 @@ READ_JSON::READ_JSON(std::string file_json)
     {
         //cout << e.what() << endl;
         QString msg = QString::fromStdString(e.what()).trimmed();
-        QMessageBox::warning(0, "READ_JSON::READ_JSON", QString("%1").arg(msg));
+        QMessageBox::warning(0, QString(getprogramstring_plotcfts()) + " - READ_JSON::READ_JSON", QString("%1").arg(msg));
     }
 }
 READ_JSON::~READ_JSON()

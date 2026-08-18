@@ -142,7 +142,7 @@ long TSFILE::read(QProgressBar * pgBar)
     STOP_TIMER(nc_open);
     if (status != NC_NOERR)
     {
-        QMessageBox::warning(NULL, QObject::tr("Warning"), QObject::tr("Cannot open file: %1").arg(this->tsfilefilename));
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Cannot open file: %1").arg(this->tsfilefilename));
         return 1;
     }
     pgBar->setValue(100);
@@ -176,11 +176,11 @@ long TSFILE::read(QProgressBar * pgBar)
     }
     else
     {
-        QMessageBox::warning(NULL, QObject::tr("Warning"), QObject::tr("Only HISTORY is yet supported"));
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Only HISTORY is yet supported"));
     }
     if (m_time_var_name == NULL)
     {
-        QMessageBox::warning(NULL, QObject::tr("Error"), QString("No time variable found in file:\n%1.\nFile will not be read.").arg(this->tsfilefilename));
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QString("No time variable found in file:\n%1.\nFile will not be read.").arg(this->tsfilefilename));
         STOP_TIMER(read);
         return 1;
     }
@@ -253,7 +253,7 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
     nr_time_series += 1;
     if (nr_time_series > 1)
     {
-        QMessageBox::warning(NULL, QObject::tr("Warning"), QObject::tr("Support of just one time series, only the first one will be supported.\nPlease mail to jan.mooiman@deltares.nl"));
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Support of just one time series, only the first one will be supported.\nPlease mail to jan.mooiman@deltares.nl"));
     }
     m_time_var_name = strdup(var_name);
     status = nc_inq_dimlen(this->m_ncid, dimids, &datetime_ntimes);
@@ -687,7 +687,7 @@ long TSFILE::get_count_parameters(long i_par_loc)
 {
     if (this->par_loc[i_par_loc]->nr_parameters == 0)
     {
-        QMessageBox::warning(NULL, QObject::tr("Warning"), QObject::tr("No parameters found in file: %1").arg(this->tsfilefilename));
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("No parameters found in file: %1").arg(this->tsfilefilename));
     }
     return this->par_loc[i_par_loc]->nr_parameters;
 }
@@ -864,7 +864,7 @@ long TSFILE::read_locations()
                     {
                         QString msg1("\nTotal number of ASCII charcaters exceeds");
                         QString msg2 = QString::number(est_mem_length);
-                        QMessageBox::critical(0, "Reading location names", QString("%1: %2").arg(msg1).arg(msg2));
+                        QMessageBox::critical(0, QString(getprogramstring_plotcfts()) + " - " + "Reading location names", QString("%1: %2").arg(msg1).arg(msg2));
                         status = 1;
                         return status;
                     }
@@ -1210,7 +1210,7 @@ std::vector<double> TSFILE::get_time_series(long cb_index, std::string param_nam
     }
     else
     {
-        QMessageBox::warning(NULL, QObject::tr("Warning"), QString("NetCDF data type not supported (nc_type = \"%1\").").arg(nc_type));
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QString("NetCDF data type not supported (nc_type = \"%1\").").arg(nc_type));
         std::vector<double> tmp;
         return tmp;
     }
