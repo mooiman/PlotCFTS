@@ -25,7 +25,7 @@ Push-Location $IncludeDir
 
 # --- Constants ---
 $SEARCHTEXT         = "VCS_BUILD_HASH"
-$SEARCHGitUrl    = "VCS_SOURCE_URL"
+$SEARCHGITURL       = "VCS_SOURCE_URL"
 $SEARCHSOURCEBRANCH = "VCS_BRANCH"
 
 $GitRemoteURL = git config --get remote.origin.url
@@ -42,11 +42,11 @@ if (git diff --stat origin/$GitBranch) {
 $GitHash = git rev-parse --short HEAD
 $GitDate = git show -s --format="%cd" --date=format:"%Y-%m-%d %H:%M:%S" HEAD
 
-Write-Host "GIT Date: $GitDate"
-Write-Host "GIT Hash: $GitModified$GitHash"
+Write-Host "GIT Date  : $GitDate"
+Write-Host "GIT Hash  : $GitModified$GitHash"
 
 $FullHash = "$GitDate, $GitModified$GitHash"
-Write-Host "GIT Full: $FullHash"
+Write-Host "GIT Full  : $FullHash"
 
 # --- Source URL ---
 $GitUrl = git ls-remote --get-url
@@ -69,7 +69,7 @@ Write-Host "Version: $VN_MAJOR.$VN_MINOR.$VN_REVISION"
 $content = Get-Content $InTextFile -Raw
 
 $content = $content -replace $SEARCHTEXT,          $FullHash
-$content = $content -replace $SEARCHGitUrl,        $GitUrl
+$content = $content -replace $SEARCHGITURL,        $GitUrl
 $content = $content -replace $SEARCHSOURCEBRANCH,  $GitBranch
 $content = $content -replace "VN_MAJOR",           $VN_MAJOR
 $content = $content -replace "VN_MINOR",           $VN_MINOR
