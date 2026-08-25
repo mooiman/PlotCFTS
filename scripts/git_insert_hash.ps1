@@ -24,44 +24,39 @@ if (-not (Test-Path $InTextFile)) {
 Push-Location $IncludeDir
 
 # --- Constants ---
-$SEARCHTEXT       = "VCS_BUILD_HASH"
-$SEARCHSOURCEURL  = "VCS_SOURCE_URL"
+$SEARCHTEXT         = "VCS_BUILD_HASH"
+$SEARCHGitUrl    = "VCS_SOURCE_URL"
+$SEARCHSOURCEBRANCH = "VCS_BRANCH"
+
+$GitRemoteURL = git config --get remote.origin.url
+Write-Host "GIT Remote: $GitRemoteURL"
+$GitBranch = git branch --show-current
+Write-Host "GIT Branch: $GitBranch"
 
 # --- Git state ---
 $GitModified = ""
-if (git diff --stat origin/main) {
+if (git diff --stat origin/$GitBranch) {
     $GitModified = "M-"
 }
 
 $GitHash = git rev-parse --short HEAD
 $GitDate = git show -s --format="%cd" --date=format:"%Y-%m-%d %H:%M:%S" HEAD
 
-# $FullHash = "$GitDate, $GitModified$GitHash"
-# Write-Host "GIT DATE/HASH: $FullHash"
-$FullHash = "$GitModified$GitHash"
-Write-Host "GIT HASH: $FullHash"
+Write-Host "GIT Date: $GitDate"
+Write-Host "GIT Hash: $GitModified$GitHash"
+
+$FullHash = "$GitDate, $GitModified$GitHash"
+Write-Host "GIT Full: $FullHash"
 
 # --- Source URL ---
-$SourceUrl = git ls-remote --get-url
-if (-not $SourceUrl) {
+$GitUrl = git ls-remote --get-url
+if (-not $GitUrl) {
     throw "SOURCE_URL not found (git not available?)"
 }
 
 # --- Version numbers ---
 function Read-IniValue($Key) {
-    $iniFile = "version_number.ini"
-    
-    # Read the INI file and split it into sections and key-value pairs
-    $content = Get-Content $iniFile
-
-    # Find the key-value pair
-    foreach ($line in $content) {
-        if ($line -match "^\s*$Key\s*=\s*(.*)$") {
-            return $matches[1].Trim()
-        }
-    }
-
-    return $null  # Return null if the key isn't found
+    cmd /c "..\..\scripts\read_ini.cmd /i $Key version_number.ini"
 }
 
 $VN_MAJOR    = Read-IniValue "major"
@@ -73,11 +68,12 @@ Write-Host "Version: $VN_MAJOR.$VN_MINOR.$VN_REVISION"
 # --- Transform file ---
 $content = Get-Content $InTextFile -Raw
 
-$content = $content -replace $SEARCHTEXT,       $FullHash
-$content = $content -replace $SEARCHSOURCEURL,  $SourceUrl
-$content = $content -replace "VN_MAJOR",        $VN_MAJOR
-$content = $content -replace "VN_MINOR",        $VN_MINOR
-$content = $content -replace "VN_REVISION",     $VN_REVISION
+$content = $content -replace $SEARCHTEXT,          $FullHash
+$content = $content -replace $SEARCHGitUrl,        $GitUrl
+$content = $content -replace $SEARCHSOURCEBRANCH,  $GitBranch
+$content = $content -replace "VN_MAJOR",           $VN_MAJOR
+$content = $content -replace "VN_MINOR",           $VN_MINOR
+$content = $content -replace "VN_REVISION",        $VN_REVISION
 
 # --- Write temp file ---
 Set-Content -Path $TempTextFile -Value $content -NoNewline

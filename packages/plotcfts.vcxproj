@@ -218,6 +218,7 @@ call ..\scripts\git_insert_hash.cmd .\include plotcfts_version.rc</Command>
     </CustomBuild>
   </ItemGroup>
   <ItemGroup>
+    <None Include="include\plotcfts_version.h.vcs" />
     <None Include="include\version_number.ini" />
   </ItemGroup>
   <ItemGroup>

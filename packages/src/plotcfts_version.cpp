@@ -27,15 +27,19 @@
 #endif
 
 #if defined(LINUX64)
+static char plotcfts_build_string[] = { plotcfts_build };
 static char plotcfts_version[] = {plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build" (Linux64)"};
 static char plotcfts_version_id[] = {"@(#)Mooiman, "plotcfts_program" Version "plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build" (Linux64), "__DATE__", "__TIME__""};
 #elif defined(UCRT64)
+static char plotcfts_build_string[] = { plotcfts_build };
 static char plotcfts_version[] = { plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build " (Win64)" };
 static char plotcfts_version_id[] = {"@(#)Mooiman, " plotcfts_program " Version " plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build " (Win64), " __DATE__ ", " __TIME__ "" };
 #elif defined(WIN32) || defined(WIN64)
+static char plotcfts_build_string[] = { plotcfts_build };
 static char plotcfts_version[] = { plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build " (Win64)" };
 static char plotcfts_version_id[] = {"@(#)Mooiman, " plotcfts_program " Version " plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build " (Win64), " __DATE__ ", " __TIME__ "" };
 #else
+static char plotcfts_build_string[] = { plotcfts_build };
 static char plotcfts_version[] = {plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build" (Unknown)"};
 static char plotcfts_version_id[] = {"@(#)Mooiman, "plotcfts_program" Version "plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build" (Unknown), "__DATE__", "__TIME__""};
 #endif
@@ -58,7 +62,15 @@ char * getprogramstring_plotcfts(void)
 {
     return strdup(plotcfts_program_name);
 };
-char * getsourceurlstring_plotcfts(void)
+char * getbranchstring_plotcfts(void)
+{
+    return strdup(plotcfts_branch);
+};
+char * geturlstring_plotcfts(void)
 {
     return strdup(plotcfts_source_url);
+};
+char * getbuildstring_plotcfts(void)
+{
+    return strdup(plotcfts_build_string);
 };

@@ -26,9 +26,10 @@
 #define plotcfts_minor "VN_MINOR"
 #define plotcfts_revision "VN_REVISION"
 #define plotcfts_build "VCS_BUILD_HASH"
+#define plotcfts_branch "VCS_BRANCH"
 
 #define plotcfts_company "Mooiman"
-#define plotcfts_company_url "---"
+#define plotcfts_company_url "https://github.com/mooiman"
 #define plotcfts_source_url "VCS_SOURCE_URL"
 #define plotcfts_program "PlotCFTS"
 
@@ -39,7 +40,9 @@ extern "C" {
     extern char * getfullversionstring_plotcfts(void);
     extern char * getprogramstring_plotcfts(void);
     extern char * getversionstring_plotcfts(void);
-    extern char * getsourceurlstring_plotcfts(void);
+    extern char * getbranchstring_plotcfts(void);
+    extern char * geturlstring_plotcfts(void);
+    extern char * getbuildstring_plotcfts(void);
 }
 
 #endif 

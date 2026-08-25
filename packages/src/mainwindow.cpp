@@ -1080,20 +1080,22 @@ void MainWindow::closeFile()
 void MainWindow::about()
 {
    char * text;
-   char * source_url;
+   QString source_url;
    QString * qtext;
    QString * qsource_url;
    QString * msg_text;
    text = getversionstring_plotcfts();
    qtext = new QString(text);
-   source_url = getsourceurlstring_plotcfts();
+   source_url = QString(geturlstring_plotcfts()) + ", branch: " + QString(getbranchstring_plotcfts());
    qsource_url = new QString(source_url);
 
    msg_text = new QString("Mooiman\n");
    msg_text->append("Plot Climate and Forecast compliant Time Series\n");
    msg_text->append(getversionstring_plotcfts());
    msg_text->append("\nSource: ");
-   msg_text->append(getsourceurlstring_plotcfts());
+   msg_text->append(geturlstring_plotcfts());
+   msg_text->append("\nBranch: ");
+   msg_text->append(getbranchstring_plotcfts());
    QMessageBox::about(this, QString(getprogramstring_plotcfts()) + " - About", *msg_text);
 }
 

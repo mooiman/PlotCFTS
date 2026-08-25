@@ -54,6 +54,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="include\version_number.ini" />
+    <None Include="include\plotcfts_version.h.vcs">
+      <Filter>Header Files</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files">
