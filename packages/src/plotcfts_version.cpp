@@ -32,7 +32,7 @@ static char plotcfts_version[] = {plotcfts_major "." plotcfts_minor "." plotcfts
 static char plotcfts_version_id[] = {"@(#)Mooiman, "plotcfts_program" Version "plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build" (Linux64), "__DATE__", "__TIME__""};
 #elif defined(UCRT64)
 static char plotcfts_build_string[] = { plotcfts_build };
-static char plotcfts_version[] = { plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build " (Win64)" };
+static char plotcfts_version[] = { plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build " (UCRT64)" };
 static char plotcfts_version_id[] = {"@(#)Mooiman, " plotcfts_program " Version " plotcfts_major "." plotcfts_minor "." plotcfts_revision "." plotcfts_build " (Win64), " __DATE__ ", " __TIME__ "" };
 #elif defined(WIN32) || defined(WIN64)
 static char plotcfts_build_string[] = { plotcfts_build };
