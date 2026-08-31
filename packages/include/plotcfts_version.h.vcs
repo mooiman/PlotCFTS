@@ -19,18 +19,19 @@
 //    along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 //---------------------------------------------------------------
-#ifndef plotcfts_VERSION
-#define plotcfts_VERSION
+#ifndef PLOTCFTS_VERSION_H
+#define PLOTCFTS_VERSION_H
 
 #define plotcfts_major "VN_MAJOR"
 #define plotcfts_minor "VN_MINOR"
 #define plotcfts_revision "VN_REVISION"
-#define plotcfts_build "VCS_BUILD_HASH"
-#define plotcfts_branch "VCS_BRANCH"
+#define plotcfts_git_build "VCS_BUILD_HASH"
+#define plotcfts_git_branch "VCS_BRANCH"
+#define plotcfts_git_date "VCS_DATE"
 
 #define plotcfts_company "Mooiman"
 #define plotcfts_company_url "https://github.com/mooiman"
-#define plotcfts_source_url "VCS_SOURCE_URL"
+#define plotcfts_git_source_url "VCS_SOURCE_URL"
 #define plotcfts_program "PlotCFTS"
 
 /*=================================================== DO NOT MAKE CHANGES BELOW THIS LINE ===================================================================== */
@@ -40,9 +41,10 @@ extern "C" {
     extern char * getfullversionstring_plotcfts(void);
     extern char * getprogramstring_plotcfts(void);
     extern char * getversionstring_plotcfts(void);
-    extern char * getbranchstring_plotcfts(void);
-    extern char * geturlstring_plotcfts(void);
-    extern char * getbuildstring_plotcfts(void);
+    extern char * getgitbranchstring_plotcfts(void);
+    extern char * getgiturlstring_plotcfts(void);
+    extern char * getgitbuildstring_plotcfts(void);
+    extern char * getgitdatestring_plotcfts(void);
 }
 
 #endif 

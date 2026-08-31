@@ -85,7 +85,7 @@ MainWindow::MainWindow(QDir exec_dir_in, QDir startup_dir_in)
     int h = ssize.height(); // returns screen height
     w = (int)(0.5 * double(w) - 0.5 * double(width));
     h = (int)(0.5 * double(h) - 0.5 * double(height) - 0.05 * double(height));
-    move(w, 0);
+    move(1, 1);  // left upper corner of the screen 
 
     _exec_dir = exec_dir_in;
     _startup_dir = startup_dir_in;
@@ -1079,30 +1079,22 @@ void MainWindow::closeFile()
 
 void MainWindow::about()
 {
-   char * text;
-   QString source_url;
-   QString * qtext;
-   QString * qsource_url;
    QString * msg_text;
-   text = getversionstring_plotcfts();
-   qtext = new QString(text);
-   source_url = QString(geturlstring_plotcfts()) + ", branch: " + QString(getbranchstring_plotcfts());
-   qsource_url = new QString(source_url);
 
-   msg_text = new QString("Mooiman\n");
-   msg_text->append("Plot Climate and Forecast compliant Time Series\n");
-   msg_text->append(getversionstring_plotcfts());
-   msg_text->append("\nSource: ");
-   msg_text->append(geturlstring_plotcfts());
-   msg_text->append("\nBranch: ");
-   msg_text->append(getbranchstring_plotcfts());
+   msg_text = new QString();
+   msg_text->append("Plot Climate and Forecast compliant Time Series");
+   msg_text->append("\nVersion: " + QString(getversionstring_plotcfts()));
+   msg_text->append("\nCompany: " + QString(getcompanystring_plotcfts()));
+   msg_text->append("\nGIT Date: " + QString(getgitdatestring_plotcfts()));
+   msg_text->append("\nGIT Branch: " + QString(getgitbranchstring_plotcfts()));
+   msg_text->append("\nGIT Source: " + QString(getgiturlstring_plotcfts()));
    QMessageBox::about(this, QString(getprogramstring_plotcfts()) + " - About", *msg_text);
 }
 
 void MainWindow::ShowUserManual()
 {
     QString program_files = QProcessEnvironment::systemEnvironment().value("ProgramFiles", "");
-    QString company = getcompanystring_plotcfts();
+    QString company = QString(getcompanystring_plotcfts());
     QString program_env = program_files + "/" + company + "/plotcfts";
     QDir program_env_dir = QDir(program_env);
     QString manual_path = program_env_dir.absolutePath();
