@@ -9,8 +9,8 @@ set PATH=c:\msys64\ucrt64\bin\;%PATH%
 del /Q %exec%
 del /Q _build
 
-copy packages\include\plot_cf_time_series_version.h.vcs packages\include\plot_cf_time_series_version.h 
-copy packages\include\plot_cf_time_series_version.rc.vcs packages\include\plot_cf_time_series_version.rc 
+copy packages\include\plotcfts_version.h.vcs packages\include\plotcfts_version.h 
+copy packages\include\plotcfts_version.rc.vcs packages\include\plotcfts_version.rc 
 
 echo on
 cmake -B _build 1>cmake_configure.log 2>&1
