@@ -58,75 +58,127 @@
 #include "perf_timer.h"
 
 TSFILE::TSFILE(QFileInfo filename, FILE_TYPE ftype)
+    : fname(filename),
+      type(ftype),
+      meta(nullptr),
+      global_attributes(nullptr),
+      m_param(nullptr),
+      datetime_ntimes(0),
+      RefDate(nullptr),
+      location_name(nullptr),
+      parameter(nullptr),
+      tsfilefilename(nullptr),
+      par_loc(nullptr),
+      m_time_var_name(nullptr),
+      name_len(0),
+      m_nr_par_loc(0),
+      m_nr_parameters(0),
+      m_nr_locations(0),
+      m_pre_selection(false),
+      m_cb_parloc_index(-1),
+      m_ncid(-1)
 {
-    this->tsfilefilename = (char *) malloc(sizeof(char) * (FILENAME_MAX + 1));
-
-    this->fname = filename;
-    this->type = ftype;
-    this->tsfilefilename = strdup(this->fname.absoluteFilePath().toUtf8());
-    m_nr_par_loc = 0;
-    m_time_var_name = NULL;
-    datetime_ntimes = 0;
-    m_pre_selection = false;
-    m_cb_parloc_index = -1;
+    const QByteArray path = fname.absoluteFilePath().toUtf8();
+    tsfilefilename = strdup(path.constData());
 }
+
 TSFILE::~TSFILE()
 {
-    delete tsfilefilename;
-    delete[] m_time_var_name;
-    for (int i = 0; i < this->global_attributes->count; i++)
+    // NetCDF handles are normally closed by read()/get_time_series(). Keep
+    // the destructor safe if an earlier error path left one open.
+    if (m_ncid >= 0)
     {
-        if (this->global_attributes->attribute[i]->name != NULL) free(this->global_attributes->attribute[i]->name); this->global_attributes->attribute[i]->name = NULL;
-        if (this->global_attributes->attribute[i]->name != NULL) free(this->global_attributes->attribute[i]->cvalue); this->global_attributes->attribute[i]->cvalue = NULL;
-        //char ** svalue;  // todo
-        if (this->global_attributes->attribute[i]->ivalue != NULL) free(this->global_attributes->attribute[i]->ivalue); this->global_attributes->attribute[i]->ivalue = NULL;
-        if (this->global_attributes->attribute[i]->rvalue != NULL) free(this->global_attributes->attribute[i]->rvalue); this->global_attributes->attribute[i]->rvalue = NULL;
-        if (this->global_attributes->attribute[i]->dvalue != NULL) free(this->global_attributes->attribute[i]->dvalue); this->global_attributes->attribute[i]->dvalue = NULL;
+        nc_close(m_ncid);
+        m_ncid = -1;
     }
-    this->global_attributes->count = 0;
-    this->global_attributes = NULL;
 
-    for (int i = 0; i < m_nr_par_loc; i++)
+    free(tsfilefilename);
+    tsfilefilename = nullptr;
+    free(m_time_var_name);
+    m_time_var_name = nullptr;
+    delete RefDate;
+    RefDate = nullptr;
+
+    if (global_attributes != nullptr)
     {
-        delete[] par_loc[i]->location_var_name;
-        par_loc[i]->location_var_name = NULL;
-        delete[] par_loc[i]->location_long_name;
-        par_loc[i]->location_long_name = NULL;
-        delete[] par_loc[i]->location_dim_name;
-        par_loc[i]->location_dim_name = NULL;
-
-        // delete parameters
-        for (int j = 0; j < par_loc[i]->nr_parameters; j++)
+        if (global_attributes->attribute != nullptr)
         {
-            for (int k = 0; k < par_loc[i]->parameter[j]->ndim; k++)
+            for (int i = 0; i < global_attributes->count; ++i)
             {
-                delete[] par_loc[i]->parameter[j]->dim_name[k];
-                par_loc[i]->parameter[j]->dim_name[k] = NULL;
+                _global_attribute* attribute = global_attributes->attribute[i];
+                if (attribute == nullptr) continue;
+                free(attribute->name);
+                free(attribute->cvalue);
+                free(attribute->ivalue);
+                free(attribute->rvalue);
+                free(attribute->dvalue);
+                if (attribute->svalue != nullptr)
+                {
+                    for (int j = 0; j < attribute->length; ++j)
+                        free(attribute->svalue[j]);
+                    free(attribute->svalue);
+                }
+                free(attribute);
             }
-            par_loc[i]->parameter[j]->dim_name = NULL;
-
-            delete[] par_loc[i]->parameter[j]->name;
-            par_loc[i]->parameter[j]->name = NULL;
-            delete[] par_loc[i]->parameter[j]->unit;
-            par_loc[i]->parameter[j]->unit = NULL;
+            free(global_attributes->attribute);
         }
-        delete par_loc[i]->parameter;
-        par_loc[i]->nr_parameters = 0;
-
-        // delete locations
-        par_loc[i]->nr_locations = 0;
-        // delete times (it is a list)
-        for (auto iter = m_times.qdt_time.begin(); iter != m_times.qdt_time.end(); ++iter)
-        {
-            m_times.qdt_time.erase(iter);
-        }
+        free(global_attributes);
+        global_attributes = nullptr;
     }
-    if (m_nr_par_loc != 0)
+
+    if (par_loc != nullptr)
     {
-        delete[] par_loc;
-        par_loc = NULL;
-        m_nr_par_loc = 0;
+        for (long i = 0; i < m_nr_par_loc; ++i)
+        {
+            _par_loc* group = par_loc[i];
+            if (group == nullptr) continue;
+            free(group->location_var_name);
+            free(group->location_long_name);
+            free(group->location_dim_name);
+
+            if (group->parameter != nullptr)
+            {
+                for (long j = 0; j < group->nr_parameters; ++j)
+                {
+                    _parameter* item = group->parameter[j];
+                    if (item == nullptr) continue;
+                    if (item->dim_name != nullptr)
+                    {
+                        for (long k = 0; k < item->ndim; ++k)
+                            free(item->dim_name[k]);
+                    }
+                    free(item->dim_name);
+                    free(item->dim_id);
+                    free(item->dim_val);
+                    free(item->name);
+                    free(item->unit);
+                    free(item->comment);
+                    free(item);
+                }
+                free(group->parameter);
+            }
+
+            if (group->location != nullptr)
+            {
+                for (long j = 0; j < group->nr_locations; ++j)
+                {
+                    _location* item = group->location[j];
+                    if (item == nullptr) continue;
+                    delete item->name;
+                    item->name = nullptr;
+                    free(item);
+                }
+                free(group->location);
+            }
+            free(group);
+        }
+        free(par_loc);
+        par_loc = nullptr;
     }
+
+    m_times.qdt_time.clear();
+    m_times.times.clear();
+    m_times.pre_selected.clear();
 }
 
 long TSFILE::read(QProgressBar * pgBar)
@@ -142,7 +194,8 @@ long TSFILE::read(QProgressBar * pgBar)
     STOP_TIMER(nc_open);
     if (status != NC_NOERR)
     {
-        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Cannot open file: %1").arg(this->tsfilefilename));
+        m_ncid = -1;
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Cannot open file: %1").arg(this->fname.absoluteFilePath()));
         return 1;
     }
     pgBar->setValue(100);
@@ -151,6 +204,16 @@ long TSFILE::read(QProgressBar * pgBar)
     this->read_times(pgBar, 100, 600);
     STOP_TIMER(read_times);
     pgBar->setValue(600);
+    if (m_time_var_name == nullptr)
+    {
+        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning",
+            QString("No valid one-dimensional time coordinate found in file:\n%1.").arg(this->fname.absoluteFilePath()));
+        nc_close(this->m_ncid);
+        this->m_ncid = -1;
+        pgBar->hide();
+        STOP_TIMER(read);
+        return 1;
+    }
 
     START_TIMER(read_global_attributes);
     this->read_global_attributes();
@@ -163,6 +226,8 @@ long TSFILE::read(QProgressBar * pgBar)
         status = this->read_locations();
         if (status != 0)
         {
+            nc_close(this->m_ncid);
+            this->m_ncid = -1;
             pgBar->hide();
             return status;
         }
@@ -177,12 +242,6 @@ long TSFILE::read(QProgressBar * pgBar)
     else
     {
         QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Only HISTORY is yet supported"));
-    }
-    if (m_time_var_name == NULL)
-    {
-        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QString("No time variable found in file:\n%1.\nFile will not be read.").arg(this->tsfilefilename));
-        STOP_TIMER(read);
-        return 1;
     }
     status = nc_close(this->m_ncid);
 
@@ -206,6 +265,16 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
 
     pgBar->setValue(pgBar_start);
 
+    // Reset state so a reread cannot accidentally reuse an old time axis.
+    free(m_time_var_name);
+    m_time_var_name = nullptr;
+    datetime_ntimes = 0;
+    m_times.times.clear();
+    m_times.qdt_time.clear();
+    m_times.pre_selected.clear();
+    delete RefDate;
+    RefDate = nullptr;
+
     // look for time variable
     std::string time_unit_string;
     std::string time_std_name;
@@ -213,14 +282,21 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
     QStringList date_time;
 
     status = nc_inq(this->m_ncid, &ndims, &nvars, &natts, &nunlimited);
+    if (status != NC_NOERR)
+        return;
     for (long i_var = 0; i_var < nvars; ++i_var)
     {
         status = get_unit_for_variable(m_ncid, i_var, &time_unit_string);
         if (status == 0 && time_unit_string.find("since") != -1)
         {
-            QString units = QString::fromStdString(time_unit_string).replace("T", " ");  // "seconds since 1970-01-01T00:00:00" changed into "seconds since 1970-01-01 00:00:00"
-            date_time = units.split(" ");
-            if (date_time.at(1).toUtf8() == "since")
+            //janm QString units = QString::fromStdString(time_unit_string).replace("T", " ");  // "seconds since 1970-01-01T00:00:00" changed into "seconds since 1970-01-01 00:00:00"
+            //janm date_time = units.split(" ");
+            //janm if (date_time.at(1).toUtf8() == "since")
+            const QString units = QString::fromStdString(time_unit_string).replace("T", " ").simplified();
+            date_time = units.split(' ', Qt::SkipEmptyParts);
+            if (date_time.size() == 3 && date_time.at(1) == "since")
+                date_time << "00:00:00";
+            if (date_time.size() >= 4 && date_time.at(1) == "since")
             {
                 time_var = i_var;
             }
@@ -233,12 +309,25 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
         }
     }
 
+    if (time_var < 0 || date_time.size() < 4)
+    {
+        m_time_var_name = nullptr;
+        return;
+    }
+
     var_name = (char *)malloc(sizeof(char) * (NC_MAX_NAME + 1));
 
+    // The time coordinate has been identified; retrieve its metadata.
     // now it is the time variable, can only be detected by the "seconds since 1970-01-01T00:00:00" character string
     // retrieve the long_name, standard_name -> var_name for the xaxis label
     std::string label;
     status = nc_inq_var(this->m_ncid, time_var, var_name, NULL, &ndims, &dimids, &natts);
+    if (status != NC_NOERR || ndims != 1)
+    {
+        free(var_name);
+        m_time_var_name = nullptr;
+        return;
+    }
     status = get_attribute(this->m_ncid, time_var, std::string("long_name"), &label);
     if (status == NC_NOERR)
     {
@@ -255,35 +344,87 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
     {
         QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Support of just one time series, only the first one will be supported.\nPlease mail to jan.mooiman@deltares.nl"));
     }
+    free(m_time_var_name);
     m_time_var_name = strdup(var_name);
     status = nc_inq_dimlen(this->m_ncid, dimids, &datetime_ntimes);
+    if (status != NC_NOERR)
+    {
+        free(var_name);
+        free(m_time_var_name);
+        m_time_var_name = nullptr;
+        return;
+    }
     // ex. date_time = "seconds since 2017-02-25 15:26:00"   year, yr, day, d, hour, hr, h, minute, min, second, sec, s and all plural forms
     datetime_units = date_time.at(0);
 
-    QStringList tmp_date = date_time.at(2).split("-");
-    QDate date(tmp_date.at(0).toInt(), tmp_date.at(1).toInt(), tmp_date.at(2).toInt());
-    QStringList tmp_time = date_time.at(3).split(":");
-    QTime time(tmp_time.at(0).toInt(), tmp_time.at(1).toInt(), 0);  // omit  the seconds
-    time = time.addMSecs(int(1000. * tmp_time.at(2).toDouble()));  // add the seconds in milliseconds
-    QStringList time_zone{ 2 };  // hours and minutes
-    if (date_time.size() <= 4)
+    //janm QStringList tmp_date = date_time.at(2).split("-");
+    //janm QDate date(tmp_date.at(0).toInt(), tmp_date.at(1).toInt(), tmp_date.at(2).toInt());
+    //janm QStringList tmp_time = date_time.at(3).split(":");
+    //janm QTime time(tmp_time.at(0).toInt(), tmp_time.at(1).toInt(), 0);  // omit  the seconds
+    //janm time = time.addMSecs(int(1000. * tmp_time.at(2).toDouble()));  // add the seconds in milliseconds
+    //janm QStringList time_zone{ 2 };  // hours and minutes
+    //janm if (date_time.size() <= 4)
+    //janm {
+    //janm     time_zone << "0";  // hours
+    //janm     time_zone << "0";  // minutes
+    //janm }
+    //janm else
+    //janm {
+    //janm     time_zone = date_time.at(4).split(":"); 
+    //janm }
+    //janm int msec = 1000. * 3600. * time_zone.at(0).toDouble();
+    //janm if (time_zone.size() >= 2)
+    //janm {
+    //janm     if (msec > 0) { msec += 1000. * 60.0 * time_zone.at(1).toDouble(); }
+    //janm     if (msec < 0) { msec -= 1000. * 60.0 * time_zone.at(1).toDouble(); }
+    //janm }
+    //janm time = time.addMSecs(msec);
+    //janm QTimeZone utcZone = QTimeZone::utc();  // Creates a QTimeZone for UTC
+    //janm this->RefDate = new QDateTime(date, time, utcZone);
+
+    const QStringList tmp_date = date_time.at(2).split('-');
+    const QStringList tmp_time = date_time.at(3).split(':');
+    if (tmp_date.size() != 3 || tmp_time.size() < 3)
     {
-        time_zone << "0";  // hours
-        time_zone << "0";  // minutes
+        free(var_name);
+        free(m_time_var_name);
+        m_time_var_name = nullptr;
+        return;
     }
-    else
+    const QDate date(tmp_date.at(0).toInt(), tmp_date.at(1).toInt(), tmp_date.at(2).toInt());
+    QTime time(tmp_time.at(0).toInt(), tmp_time.at(1).toInt(), 0);
+    time = time.addMSecs(qRound(1000.0 * tmp_time.at(2).toDouble()));
+    int offsetMinutes = 0;
+    if (date_time.size() > 4)
     {
-        time_zone = date_time.at(4).split(":"); 
+        const QString zone = date_time.at(4).trimmed();
+        if (zone.size() >= 3)
+        {
+            const int sign = zone.startsWith('-') ? -1 : 1;
+            const QStringList parts = zone.mid(1).split(':');
+            bool hoursOk = false;
+            const int hours = parts.value(0).toInt(&hoursOk);
+            bool minutesOk = true;
+            const int minutes = parts.size() > 1 ? parts.value(1).toInt(&minutesOk) : 0;
+            if (hoursOk && minutesOk)
+                offsetMinutes = sign * (hours * 60 + minutes);
+        }
     }
-    int msec = 1000. * 3600. * time_zone.at(0).toDouble();
-    if (time_zone.size() >= 2)
+    // CF reference timestamps with an explicit offset are local clock times.
+    // Convert the complete date-time to UTC; doing this on QTime alone would
+    // lose a day when the offset crosses midnight.
+    if (!date.isValid() || !time.isValid())
     {
-        if (msec > 0) { msec += 1000. * 60.0 * time_zone.at(1).toDouble(); }
-        if (msec < 0) { msec -= 1000. * 60.0 * time_zone.at(1).toDouble(); }
+        free(var_name);
+        free(m_time_var_name);
+        m_time_var_name = nullptr;
+        return;
     }
-    time = time.addMSecs(msec);
-    QTimeZone utcZone = QTimeZone::utc();  // Creates a QTimeZone for UTC
-    this->RefDate = new QDateTime(date, time, utcZone);
+    QTimeZone utcZone = QTimeZone::utc();
+    QDateTime referenceDateTime(date, time, utcZone);
+    referenceDateTime = referenceDateTime.addSecs(-offsetMinutes * 60);
+    delete this->RefDate;
+    this->RefDate = new QDateTime(referenceDateTime);
 #if defined(DEBUG)
     QString janm1 = this->RefDate->toString("yyyy-MM-dd hh:mm:ss.z");
     QString janm2 = this->RefDate->toUTC().toString("yyyy-MM-dd hh:mm:ss.z");
@@ -308,6 +449,13 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
     m_times.pre_selected.resize(datetime_ntimes);
     status = nc_get_var_double(this->m_ncid, time_var, m_times.times.data());
     STOP_TIMER(m_times.times C++);
+    if (status != NC_NOERR)
+    {
+        free(var_name);
+        free(m_time_var_name);
+        m_time_var_name = nullptr;
+        return;
+    }
 #endif
 
     if (datetime_ntimes >= 2)
@@ -344,7 +492,7 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
             for (int j = 0; j < datetime_ntimes; j++)
             {
                 m_times.qdt_time[j] = this->RefDate->addMSecs(1000. * m_times.times[j]);  // milli seconds as smallest time unit
-                if (fmod(j, int(0.01 * double(datetime_ntimes))) == 0)
+                if (j % std::max<size_t>(1, datetime_ntimes / 100) == 0)
                 {
                     fraction = double(pgBar_start) + double(j) / double(datetime_ntimes) * (double(pgBar_end) - double(pgBar_start));
                     pgBar->setValue(int(fraction));
@@ -356,7 +504,7 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
             for (int j = 0; j < datetime_ntimes; j++)
             {
                 m_times.qdt_time[j] = this->RefDate->addSecs(m_times.times[j]);  // seconds as smallest time unit
-                if (fmod(j, int(0.01 * double(datetime_ntimes))) == 0)
+                if (j % std::max<size_t>(1, datetime_ntimes / 100) == 0)
                 {
                     fraction = double(pgBar_start) + double(j) / double(datetime_ntimes) * (double(pgBar_end) - double(pgBar_start));
                     pgBar->setValue(int(fraction));
@@ -370,7 +518,7 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
         {
             m_times.times[j] = m_times.times[j] * 60.0;
             m_times.qdt_time[j] = this->RefDate->addSecs(m_times.times[j]);
-            if (fmod(j, int(0.01 * double(datetime_ntimes))) == 0)
+            if (j % std::max<size_t>(1, datetime_ntimes / 100) == 0)
             {
                 fraction = double(pgBar_start) + double(j) / double(datetime_ntimes) * (double(pgBar_end) - double(pgBar_start));
                 pgBar->setValue(int(fraction));
@@ -383,7 +531,7 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
         {
             m_times.times[j] = m_times.times[j] * 3600.0;
             m_times.qdt_time[j] = this->RefDate->addSecs(m_times.times[j]);
-            if (fmod(j, int(0.01 * double(datetime_ntimes))) == 0)
+            if (j % std::max<size_t>(1, datetime_ntimes / 100) == 0)
             {
                 fraction = double(pgBar_start) + double(j) / double(datetime_ntimes) * (double(pgBar_end) - double(pgBar_start));
                 pgBar->setValue(int(fraction));
@@ -396,7 +544,7 @@ void TSFILE::read_times(QProgressBar * pgBar, long pgBar_start, long pgBar_end)
         {
             m_times.times[j] = m_times.times[j] * 24.0 * 3600.0;
             m_times.qdt_time[j] = this->RefDate->addSecs(m_times.times[j]);
-            if (fmod(j, int(0.01 * double(datetime_ntimes))) == 0)
+            if (j % std::max<size_t>(1, datetime_ntimes / 100) == 0)
             {
                 fraction = double(pgBar_start) + double(j) / double(datetime_ntimes) * (double(pgBar_end) - double(pgBar_start));
                 pgBar->setValue(int(fraction));
@@ -447,7 +595,6 @@ void TSFILE::read_parameters()
     char * dim_name;
     char * var_name;
 
-    size_t * par_dim;
     long i_par_loc = -1;
     long i_param = -1;
 
@@ -462,17 +609,27 @@ void TSFILE::read_parameters()
     dim_name = (char *)malloc(sizeof(char) * (NC_MAX_NAME + 1));
 
     status = nc_inq(this->m_ncid, &ndims, &nvars, &natts, &nunlimited);
+    if (status != NC_NOERR)
+    {
+        free(dim_name);
+        free(var_name);
+        return;
+    }
     for (long i_var = 0; i_var < nvars; i_var++)
     {
-        long * par_dim_ids;  // parameter dimensions
+        std::vector<size_t> par_dim;
+        std::vector<int> par_dim_ids;
 
         length = (size_t) -1;
         i_par_loc = -1;
         status = nc_inq_var(this->m_ncid, i_var, var_name, NULL, &ndims, NULL, &natts);
-
-        par_dim = (size_t *)malloc(sizeof(long *)*ndims);
-        par_dim_ids = (long *)malloc(sizeof(long *)*ndims);
-        status = nc_inq_vardimid(this->m_ncid, i_var, (int*)par_dim_ids);
+        if (status != NC_NOERR || ndims < 0)
+            continue;
+        par_dim.resize(static_cast<size_t>(ndims));
+        par_dim_ids.resize(static_cast<size_t>(ndims));
+        status = nc_inq_vardimid(this->m_ncid, i_var, par_dim_ids.data());
+        if (status != NC_NOERR)
+            continue;
 
         // check on the time dimension
         bool is_time_series = false;
@@ -584,10 +741,10 @@ void TSFILE::read_parameters()
                         i_param = this->par_loc[i_par_loc]->nr_parameters;
                         this->par_loc[i_par_loc]->nr_parameters += 1;
                         m_nr_parameters = this->par_loc[i_par_loc]->nr_parameters;
-                        delete crd;
+                        free(crd);
                         break;
                     }
-                    delete crd;
+                    free(crd);
                 }
                 if (i_par_loc == -1 || i_param == -1)
                 {
@@ -643,10 +800,10 @@ void TSFILE::read_parameters()
                             i_param = this->par_loc[i_par_loc]->nr_parameters;
                             this->par_loc[i_par_loc]->nr_parameters += 1;
                             m_nr_parameters = this->par_loc[i_par_loc]->nr_parameters;
-                            delete crd;
+                            free(crd);
                             break;
                         }
-                        delete crd;
+                        free(crd);
                     }
                     if (i_par_loc == -1 || i_param == -1)
                     {
@@ -677,8 +834,6 @@ void TSFILE::read_parameters()
                 }
             }
         }
-        free(par_dim); par_dim = NULL;
-        free(par_dim_ids); par_dim_ids = NULL;
     }
     free(dim_name); dim_name = NULL;
     free(var_name); var_name = NULL;
@@ -698,9 +853,13 @@ struct _parameter * TSFILE::get_parameters(long i_par_loc)
     param = (struct _parameter *) malloc(sizeof(struct _parameter) * m_nr_parameters);
     for (long i = 0; i < m_nr_parameters; i++)
     {
-        param[i].name = strdup(this->par_loc[i_par_loc]->parameter[i]->name);
-        param[i].unit = strdup(this->par_loc[i_par_loc]->parameter[i]->unit);
-        param[i].comment = strdup(this->par_loc[i_par_loc]->parameter[i]->comment);
+        param[i].name = this->par_loc[i_par_loc]->parameter[i]->name != nullptr
+            ? strdup(this->par_loc[i_par_loc]->parameter[i]->name) : strdup("");
+        param[i].unit = this->par_loc[i_par_loc]->parameter[i]->unit != nullptr
+            ? strdup(this->par_loc[i_par_loc]->parameter[i]->unit) : strdup("");
+        param[i].comment = this->par_loc[i_par_loc]->parameter[i]->comment != nullptr
+            ? strdup(this->par_loc[i_par_loc]->parameter[i]->comment)
+            : strdup("");
         param[i].ndim = this->par_loc[i_par_loc]->parameter[i]->ndim;
         param[i].dim_id = (long *)malloc(sizeof(long) * param[i].ndim);
         param[i].dim_val = (long *)malloc(sizeof(long) * param[i].ndim);
@@ -709,7 +868,8 @@ struct _parameter * TSFILE::get_parameters(long i_par_loc)
         {
             param[i].dim_id[j] = this->par_loc[i_par_loc]->parameter[i]->dim_id[j];
             param[i].dim_val[j] = this->par_loc[i_par_loc]->parameter[i]->dim_val[j];
-            param[i].dim_name[j] = strdup(this->par_loc[i_par_loc]->parameter[i]->dim_name[j]);
+            param[i].dim_name[j] = this->par_loc[i_par_loc]->parameter[i]->dim_name[j] != nullptr
+                ? strdup(this->par_loc[i_par_loc]->parameter[i]->dim_name[j]) : strdup("");
         }
         param[i].pre_selected = this->par_loc[i_par_loc]->parameter[i]->pre_selected;
     }
@@ -718,20 +878,36 @@ struct _parameter * TSFILE::get_parameters(long i_par_loc)
 
 long TSFILE::put_parameter(long i_par_loc, long i, struct _parameter * param)
 {
-    long status = 0;
+    if (param == nullptr || i_par_loc < 0 || i_par_loc >= m_nr_par_loc ||
+        par_loc[i_par_loc] == nullptr || i < 0 ||
+        i >= par_loc[i_par_loc]->nr_parameters ||
+        par_loc[i_par_loc]->parameter[i] == nullptr ||
+        par_loc[i_par_loc]->parameter[i]->ndim != param[i].ndim)
+        return 1;
 
-    this->par_loc[i_par_loc]->parameter[i]->name = strdup(param[i].name);
-    this->par_loc[i_par_loc]->parameter[i]->unit = strdup(param[i].unit);
-    this->par_loc[i_par_loc]->parameter[i]->ndim = param[i].ndim;
-    for (long j = 0; j < param[i].ndim; j++)
+    _parameter* destination = par_loc[i_par_loc]->parameter[i];
+    free(destination->name);
+    free(destination->unit);
+    free(destination->comment);
+    if (destination->dim_name != nullptr)
     {
-        this->par_loc[i_par_loc]->parameter[i]->dim_id[j] = param[i].dim_id[j];
-        this->par_loc[i_par_loc]->parameter[i]->dim_val[j] = param[i].dim_val[j];
-        this->par_loc[i_par_loc]->parameter[i]->dim_name[j] = strdup(param[i].dim_name[j]);
+        for (long j = 0; j < destination->ndim; ++j)
+            free(destination->dim_name[j]);
     }
-    this->par_loc[i_par_loc]->parameter[i]->pre_selected = param[i].pre_selected;
 
-    return status;
+    destination->name = param[i].name != nullptr ? strdup(param[i].name) : strdup("");
+    destination->unit = param[i].unit != nullptr ? strdup(param[i].unit) : strdup("");
+    destination->comment = param[i].comment != nullptr ? strdup(param[i].comment) : strdup("");
+    destination->ndim = param[i].ndim;
+    for (long j = 0; j < param[i].ndim; ++j)
+    {
+        destination->dim_id[j] = param[i].dim_id[j];
+        destination->dim_val[j] = param[i].dim_val[j];
+        destination->dim_name[j] = param[i].dim_name[j] != nullptr
+            ? strdup(param[i].dim_name[j]) : strdup("");
+    }
+    destination->pre_selected = param[i].pre_selected;
+    return 0;
 }
 
 long TSFILE::read_locations()
@@ -1035,6 +1211,27 @@ long TSFILE::put_location(long i_par_loc, long i, struct _location * location)
 
 void TSFILE::read_global_attributes()
 {
+    if (global_attributes != nullptr)
+    {
+        // Release the previous metadata snapshot before rereading the file.
+        for (int i = 0; i < global_attributes->count; ++i)
+        {
+            _global_attribute* attribute = global_attributes->attribute[i];
+            if (attribute != nullptr)
+            {
+                free(attribute->name);
+                free(attribute->cvalue);
+                free(attribute->ivalue);
+                free(attribute->rvalue);
+                free(attribute->dvalue);
+                free(attribute);
+            }
+        }
+        free(global_attributes->attribute);
+        free(global_attributes);
+        global_attributes = nullptr;
+    }
+
     long status;
     int ndims, nvars, natts, nunlimited;
     nc_type att_type;
@@ -1044,13 +1241,18 @@ void TSFILE::read_global_attributes()
     att_name_c[0] = '\0';
 
     status = nc_inq(this->m_ncid, &ndims, &nvars, &natts, &nunlimited);
+    if (status != NC_NOERR)
+    {
+        free(att_name_c);
+        return;
+    }
 
-    this->global_attributes = (_global_attributes *) malloc(sizeof(_global_attribute));
+    this->global_attributes = (_global_attributes *) calloc(1, sizeof(_global_attributes));
     this->global_attributes->count = natts;
-    this->global_attributes->attribute = (_global_attribute **) malloc(sizeof(_global_attribute *) * natts);
+    this->global_attributes->attribute = (_global_attribute **) calloc(static_cast<size_t>(natts), sizeof(_global_attribute *));
     for (long i = 0; i < natts; i++)
     {
-        this->global_attributes->attribute[i] = (_global_attribute *)malloc(sizeof(_global_attribute));
+        this->global_attributes->attribute[i] = (_global_attribute *)calloc(1, sizeof(_global_attribute));
     }
 
     for (long i = 0; i < natts; i++)
@@ -1058,7 +1260,7 @@ void TSFILE::read_global_attributes()
         status = nc_inq_attname(this->m_ncid, NC_GLOBAL, i, att_name_c);
         status = nc_inq_att(this->m_ncid, NC_GLOBAL, att_name_c, &att_type, &att_length);
         this->global_attributes->attribute[i]->name = strdup(att_name_c);
-        this->global_attributes->attribute[i]->type = NC_CHAR;
+        this->global_attributes->attribute[i]->type = static_cast<int>(att_type);
         this->global_attributes->attribute[i]->length = (int) att_length;
         this->global_attributes->attribute[i]->cvalue = NULL;
         //global_attributes->attribute[i]->svalue = NULL;
@@ -1076,6 +1278,7 @@ void TSFILE::read_global_attributes()
             att_value_c = nullptr;
         }
     }
+    free(att_name_c);
 }
 struct _global_attributes * TSFILE::get_global_attributes()
 {
@@ -1088,7 +1291,6 @@ std::vector<double> TSFILE::get_time_series(long cb_index, std::string param_nam
     nc_type nc_type;
     long status;
     long par_id = -1;
-    long j;
     long nr_loc;
     int nr_layers;
     size_t length;
@@ -1097,12 +1299,26 @@ std::vector<double> TSFILE::get_time_series(long cb_index, std::string param_nam
     char * dim_name;
     char * var_name;
 
-    long * var_dims; // dimensions of variable
+    std::vector<int> var_dims; // NetCDF dimension IDs (the API requires int)
     dim_name = (char *)malloc(sizeof(char) * (NC_MAX_NAME + 1));
     var_name = (char *)malloc(sizeof(char) * (NC_MAX_NAME + 1));
 
     status = nc_open(this->tsfilefilename, NC_NOWRITE, &this->m_ncid);
+    if (status != NC_NOERR)
+    {
+        free(dim_name);
+        free(var_name);
+        return {};
+    }
     status = nc_inq(this->m_ncid, &ndims, &nvars, &natts, &nunlimited);
+    if (status != NC_NOERR)
+    {
+        nc_close(this->m_ncid);
+        this->m_ncid = -1;
+        free(dim_name);
+        free(var_name);
+        return {};
+    }
     for (long i = 0; i < nvars; i++)
     {
         // look for the var_id of the nc_variable with long_name "parameter"
@@ -1132,10 +1348,35 @@ std::vector<double> TSFILE::get_time_series(long cb_index, std::string param_nam
     }
 
     // retrieve the data belonging to the parameter variable
-    status = nc_inq_var(this->m_ncid, par_id, var_name, &nc_type, &ndims, NULL, &natts);
+    if (par_id < 0)
+    {
+        nc_close(this->m_ncid);
+        this->m_ncid = -1;
+        free(dim_name);
+        free(var_name);
+        return {};
+    }
 
-    var_dims = (long *)malloc(sizeof(long) * ndims);
-    status = nc_inq_vardimid(this->m_ncid, par_id, (int *)var_dims);
+    status = nc_inq_var(this->m_ncid, static_cast<int>(par_id), var_name, &nc_type, &ndims, NULL, &natts);
+    if (status != NC_NOERR || ndims <= 0)
+    {
+        nc_close(this->m_ncid);
+        this->m_ncid = -1;
+        free(dim_name);
+        free(var_name);
+        return {};
+    }
+
+    var_dims.resize(static_cast<size_t>(ndims));
+    status = nc_inq_vardimid(this->m_ncid, static_cast<int>(par_id), var_dims.data());
+    if (status != NC_NOERR)
+    {
+        nc_close(this->m_ncid);
+        this->m_ncid = -1;
+        free(dim_name);
+        free(var_name);
+        return {};
+    }
 
     nr_loc = this->get_count_locations(cb_index);
     nr_layers = 1;
@@ -1144,98 +1385,151 @@ std::vector<double> TSFILE::get_time_series(long cb_index, std::string param_nam
     for (int i = 0; i < ndims; i++)
     {
         status = nc_inq_dim(this->m_ncid, var_dims[i], dim_name, &length);
-        if (i == 2) nr_layers = (int) length;  // third dimension is the layer
-        mem_length = mem_length * length;
+        if (status != NC_NOERR)
+        {
+            nc_close(this->m_ncid);
+            this->m_ncid = -1;
+            free(dim_name);
+            free(var_name);
+            return {};
+        }
+        if (i == 2) nr_layers = static_cast<int>(length);  // third dimension is the layer
+        mem_length *= length;
     }
+    if (nr_loc <= 0 || loc_id < 0 || loc_id >= nr_loc ||
+        (layer_id >= 0 && layer_id >= nr_layers))
+    {
+        nc_close(this->m_ncid);
+        this->m_ncid = -1;
+        free(dim_name);
+        free(var_name);
+        return {};
+    }
+
     START_TIMERN(get_time_series1);
     if (nc_type == NC_DOUBLE)
     {
-        double att_value = std::numeric_limits<double>::quiet_NaN();
-        status = nc_get_att_double(this->m_ncid, par_id, "_FillValue", &att_value);
+        double fillValue = NC_FILL_DOUBLE;
+        if (nc_inq_att(this->m_ncid, static_cast<int>(par_id), "_FillValue", nullptr, nullptr) == NC_NOERR)
+            status = nc_get_att_double(this->m_ncid, static_cast<int>(par_id), "_FillValue", &fillValue);
 
         y_array.resize(mem_length);
-        status = nc_get_var_double(this->m_ncid, par_id, y_array.data());
-        for (int i = 0; i < mem_length; ++i)
+        status = nc_get_var_double(this->m_ncid, static_cast<int>(par_id), y_array.data());
+        if (status != NC_NOERR)
         {
-            if (y_array[i] == att_value) { y_array[i] = std::numeric_limits<double>::quiet_NaN(); }
+            nc_close(this->m_ncid);
+            this->m_ncid = -1;
+            free(dim_name);
+            free(var_name);
+            return {};
         }
+        for (double& value : y_array)
+            if (value == fillValue) value = std::numeric_limits<double>::quiet_NaN();
     }
     else if (nc_type == NC_FLOAT)
     {
-        float att_value = std::numeric_limits<float>::quiet_NaN();
-        status = nc_get_att_float(this->m_ncid, par_id, "_FillValue", &att_value);
+        float fillValue = NC_FILL_FLOAT;
+        if (nc_inq_att(this->m_ncid, static_cast<int>(par_id), "_FillValue", nullptr, nullptr) == NC_NOERR)
+            status = nc_get_att_float(this->m_ncid, static_cast<int>(par_id), "_FillValue", &fillValue);
 
-        float * y_array_s = (float *)malloc(sizeof(float) * mem_length);
-        status = nc_get_var_float(this->m_ncid, par_id, y_array_s);
-        y_array.resize(mem_length);
-        for (int i = 0; i < mem_length; ++i)
+        std::vector<float> values(mem_length);
+        status = nc_get_var_float(this->m_ncid, static_cast<int>(par_id), values.data());
+        if (status != NC_NOERR)
         {
-            if (y_array_s[i] == att_value) { y_array_s[i] = std::numeric_limits<float>::quiet_NaN(); }
-            y_array[i] = (double)y_array_s[i];
+            nc_close(this->m_ncid);
+            this->m_ncid = -1;
+            free(dim_name);
+            free(var_name);
+            return {};
         }
-        free(y_array_s);
-        y_array_s = nullptr;
+        y_array.resize(mem_length);
+        for (size_t i = 0; i < mem_length; ++i)
+            y_array[i] = (values[i] == fillValue)
+                ? std::numeric_limits<double>::quiet_NaN()
+                : static_cast<double>(values[i]);
     }
     else if (nc_type == NC_INT)
     {
-        int att_value = std::numeric_limits<int>::quiet_NaN();
-        status = nc_get_att_int(this->m_ncid, par_id, "_FillValue", &att_value);
+        int fillValue = NC_FILL_INT;
+        if (nc_inq_att(this->m_ncid, static_cast<int>(par_id), "_FillValue", nullptr, nullptr) == NC_NOERR)
+            status = nc_get_att_int(this->m_ncid, static_cast<int>(par_id), "_FillValue", &fillValue);
 
-        int* y_array_s = (int*)malloc(sizeof(int) * mem_length);
-        status = nc_get_var_int(this->m_ncid, par_id, y_array_s);
-        y_array.resize(mem_length);
-        for (int i = 0; i < mem_length; ++i)
+        std::vector<int> values(mem_length);
+        status = nc_get_var_int(this->m_ncid, static_cast<int>(par_id), values.data());
+        if (status != NC_NOERR)
         {
-            if (y_array_s[i] == att_value) { y_array_s[i] = std::numeric_limits<int>::quiet_NaN(); }
-            y_array[i] = (double)y_array_s[i];
+            nc_close(this->m_ncid);
+            this->m_ncid = -1;
+            free(dim_name);
+            free(var_name);
+            return {};
         }
-        free(y_array_s);
-        y_array_s = nullptr;
+        y_array.resize(mem_length);
+        for (size_t i = 0; i < mem_length; ++i)
+            y_array[i] = (values[i] == fillValue)
+                ? std::numeric_limits<double>::quiet_NaN()
+                : static_cast<double>(values[i]);
     }
     else if (nc_type == NC_INT64)
     {
-        int att_value = std::numeric_limits<int64_t>::quiet_NaN();
-        status = nc_get_att_int(this->m_ncid, par_id, "_FillValue", &att_value);
+        long long fillValue = NC_FILL_INT64;
+        if (nc_inq_att(this->m_ncid, static_cast<int>(par_id), "_FillValue", nullptr, nullptr) == NC_NOERR)
+            status = nc_get_att_longlong(this->m_ncid, static_cast<int>(par_id), "_FillValue", &fillValue);
 
-        int64_t* y_array_s = (int64_t*)malloc(sizeof(int64_t) * mem_length);
-        status = nc_get_var_longlong(this->m_ncid, par_id, y_array_s);
-        y_array.resize(mem_length);
-        for (int i = 0; i < mem_length; ++i)
+        std::vector<long long> values(mem_length);
+        status = nc_get_var_longlong(this->m_ncid, static_cast<int>(par_id), values.data());
+        if (status != NC_NOERR)
         {
-            if (y_array_s[i] == att_value) { y_array_s[i] = std::numeric_limits<int64_t>::quiet_NaN(); }
-            y_array[i] = (double)y_array_s[i];
+            nc_close(this->m_ncid);
+            this->m_ncid = -1;
+            free(dim_name);
+            free(var_name);
+            return {};
         }
-        free(y_array_s);
-        y_array_s = nullptr;
+        y_array.resize(mem_length);
+        for (size_t i = 0; i < mem_length; ++i)
+            y_array[i] = (values[i] == fillValue)
+                ? std::numeric_limits<double>::quiet_NaN()
+                : static_cast<double>(values[i]);
     }
     else
     {
         QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QString("NetCDF data type not supported (nc_type = \"%1\").").arg(nc_type));
-        std::vector<double> tmp;
-        return tmp;
+        nc_close(this->m_ncid);
+        this->m_ncid = -1;
+        free(dim_name);
+        free(var_name);
+        return {};
     }
     STOP_TIMER(get_time_series1);
     //select colum loc_id from variable "parameter"
     START_TIMER(get_time_series2);
-    j = -1;
-    long ii_layer = fmax(0, layer_id);
+    long ii_layer = std::max(0L, layer_id);
     m_y_values.clear();
     m_y_values.resize(this->datetime_ntimes);
-    int ii;
-    for (int i_times = 0; i_times < this->datetime_ntimes; i_times++)
+    for (size_t i_times = 0; i_times < this->datetime_ntimes; ++i_times)
     {
-        ii = ii_layer + nr_layers * loc_id + nr_layers * nr_loc * i_times;
-        m_y_values[i_times] = (y_array[ii]);
+        const size_t index = static_cast<size_t>(ii_layer + nr_layers * loc_id)
+                           + static_cast<size_t>(nr_layers * nr_loc) * i_times;
+        if (index >= y_array.size())
+        {
+            m_y_values.clear();
+            nc_close(this->m_ncid);
+            this->m_ncid = -1;
+            free(dim_name);
+            free(var_name);
+            return {};
+        }
+        m_y_values[i_times] = y_array[index];
     }
     STOP_TIMER(get_time_series2);
-
-    free(var_dims); var_dims= nullptr;
     free(dim_name); dim_name = nullptr;
     free(var_name); var_name = nullptr;
 
     status = nc_close(this->m_ncid);
+    this->m_ncid = -1;
     if (status != NC_NOERR) {
-        // handle_error(status);
+        // The data have already been read; report close failures through diagnostics if needed.
     }
     return m_y_values;
 }
@@ -1293,10 +1587,11 @@ void TSFILE::ensure_capacity_parameters(long i_par_loc, long ndims)
         this->par_loc[i_par_loc]->parameter = (struct _parameter **) realloc(this->par_loc[i_par_loc]->parameter, sizeof(struct _parameter *) * m_nr_parameters);
     }
     i_param = this->par_loc[i_par_loc]->nr_parameters - 1;
-    this->par_loc[i_par_loc]->parameter[i_param] = (struct _parameter *) malloc(sizeof(struct _parameter) * 1);
-    this->par_loc[i_par_loc]->parameter[i_param]->dim_id = (long *)malloc(sizeof(long *) * ndims);
-    this->par_loc[i_par_loc]->parameter[i_param]->dim_val = (long *)malloc(sizeof(long *) * ndims);
-    this->par_loc[i_par_loc]->parameter[i_param]->dim_name = (char **)malloc(sizeof(char *) * ndims);
+    this->par_loc[i_par_loc]->parameter[i_param] = (struct _parameter *) calloc(1, sizeof(struct _parameter));
+    this->par_loc[i_par_loc]->parameter[i_param]->pre_selected = 0;
+    this->par_loc[i_par_loc]->parameter[i_param]->dim_id = (long *)malloc(sizeof(long) * ndims);
+    this->par_loc[i_par_loc]->parameter[i_param]->dim_val = (long *)malloc(sizeof(long) * ndims);
+    this->par_loc[i_par_loc]->parameter[i_param]->dim_name = (char **)calloc(static_cast<size_t>(ndims), sizeof(char *));
     //this->par_loc[i_par_loc]->parameter[i_param]->pre_selected = 0;
 }
 void TSFILE::ensure_capacity_locations(long i_par_loc, long nr_locations)
@@ -1304,9 +1599,9 @@ void TSFILE::ensure_capacity_locations(long i_par_loc, long nr_locations)
     this->par_loc[i_par_loc]->location = (struct _location **) malloc(sizeof(struct _location *) * nr_locations);
     for (int i = 0; i < nr_locations; i++)
     {
-        this->par_loc[i_par_loc]->location[i] = (struct _location *) malloc(sizeof(struct _location) * 1);
-        this->par_loc[i_par_loc]->location[i]->name  = new QString("");
-        //this->par_loc[i_par_loc]->location[i]->pre_selected = 0;
+        this->par_loc[i_par_loc]->location[i] = (struct _location *) calloc(1, sizeof(struct _location));
+        this->par_loc[i_par_loc]->location[i]->name = new QString("");
+        this->par_loc[i_par_loc]->location[i]->pre_selected = 0;
     }
 }
 //------------------------------------------------------------------------------
@@ -1375,9 +1670,10 @@ int TSFILE::get_name_for_variable(int ncid, int i_var, std::string* name)
         }
         else
         {
-            name->reserve(NC_MAX_CHAR);
-            status = nc_inq_varname(ncid, i_var, name->data());
-            *name = this->trim(*name);
+            std::vector<char> variableName(NC_MAX_NAME + 1, '\0');
+            status = nc_inq_varname(ncid, i_var, variableName.data());
+            if (status == NC_NOERR)
+                *name = this->trim(std::string(variableName.data()));
         }
     }
     return status;
@@ -1396,7 +1692,7 @@ int TSFILE::get_unit_for_variable(int ncid, int i_var, std::string* name)
     else
     {
         name->reserve(2);  // extra '\0'
-        *name = strdup("?");
+        *name = "?";
         status = 0;
     }
     return status;
@@ -1447,19 +1743,21 @@ std::string TSFILE::trim(std::string str)
 }
 char* TSFILE::trim(char* string)
 {
-    char* s;
-    /*
-     * Remove first trailing whitespaces and than leading
-     */
-    for (s = string + strlen(string) - 1;
-        (*s == ' ' || *s == '\t' || *s == '\n');
-        s--);
-    *(s + 1) = '\0';
-    for (s = string; *s == ' ' || *s == '\t'; s++);
-#if defined(WIN32) || defined(WIN64)
-    (void)strcpy_s(string, strlen(string) + 1, s);
-#else
-    strcpy(string, s);
-#endif
+    if (string == nullptr)
+        return nullptr;
+
+    char* first = string;
+    while (*first == ' ' || *first == '\t' || *first == '\n' || *first == '\r')
+        ++first;
+
+    char* last = first + std::strlen(first);
+    while (last > first &&
+           (last[-1] == ' ' || last[-1] == '\t' ||
+            last[-1] == '\n' || last[-1] == '\r'))
+        --last;
+
+    const std::size_t length = static_cast<std::size_t>(last - first);
+    std::memmove(string, first, length);
+    string[length] = '\0';
     return string;
 }

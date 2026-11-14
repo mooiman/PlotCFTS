@@ -54,7 +54,8 @@ if (MSVC)
     target_include_directories(${exe_name} PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/."
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "c:/Qt/Qt6.10.3/6.10.3/msvc2022_64/"
+        "${Qt6_DIR}"
+        "${netCDF_INCLUDE_DIR}"
         "c:/boost/boost_1_90_0/"
     )
     message("--- MSVC ")
@@ -63,8 +64,9 @@ else()
     target_include_directories(${exe_name} PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/."
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
-        "c:/msys64/ucrt64/lib"
+        "c:/msys64/ucrt64/include"
         "c:/msys64/ucrt64/include/boost/"
+        "c:/msys64/ucrt64/lib"
     )
     message("--- UCRT64 ")
 endif()

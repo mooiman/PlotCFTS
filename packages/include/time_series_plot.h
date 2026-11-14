@@ -23,6 +23,7 @@
 #define TIME_SERIES_PLOT_H
 
 #include <QtGui/QScreen>
+#include <QtCore/QPointer>
 #include <QtWidgets/QWidget>
 #include "qcustomplot.h"
 #include "cf_time_series.h"
@@ -67,11 +68,11 @@ private:
     QString get_yaxis_label(QString, QString);
 
     TSFILE * tsfile;
-    QCustomPlot * customPlot;
+    QPointer<QCustomPlot> customPlot;
     QIcon icon;
     int current_plot;
     int has_focus;
-    QWidget * parent;
+    QPointer<QWidget> parent;
     QListWidget * lb_parameters;
     QListWidget * lb_locations;
     QListWidget * lb_times;

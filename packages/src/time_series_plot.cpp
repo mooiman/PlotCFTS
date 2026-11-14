@@ -19,6 +19,9 @@
 //    along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 //---------------------------------------------------------------
+#include <algorithm>
+#include <iterator>
+
 #include "time_series_plot.h"
 
 TSPlot::TSPlot(QWidget * qparent, QIcon qicon, int qnr_plot)
@@ -69,8 +72,12 @@ TSPlot::TSPlot(QWidget * qparent, QIcon qicon, int qnr_plot)
 }
 TSPlot::~TSPlot()
 {
-    parent->deleteLater();
-    delete customPlot;
+    // The plot widget is normally a child of parent. QPointer is cleared
+    // automatically if the user closes that window before this wrapper dies.
+    if (customPlot)
+        delete customPlot.data();
+    if (parent)
+        parent->deleteLater();
 }
 void TSPlot::add_to_plot(TSFILE * qtsfile, QListWidget * qlb_parameters, QListWidget * qlb_locations, QListWidget * qlb_times, QComboBox * qcb_parloc, QSpinBox * qsb_layer, QPushButton * qpb_add_to_plot)
 {
@@ -192,12 +199,12 @@ int TSPlot::get_active_plot_nr()
 void TSPlot::TimeSeriesGraph(int cb_index, int i_par, int i_loc, int i_layer)
 {
     START_TIMERN(TimeSeriesGraph);
-    _time_series struct_times = tsfile->get_times();
-    std::vector<double> x_values = struct_times.times;
+    const std::vector<double>& x_valuesSource = tsfile->m_times.times;
+    std::vector<double> x_values = x_valuesSource;
     int nr_x_values = tsfile->get_count_times();
     int i_tsfile_par = -1;
     int i_tsfile_loc = -1;
-    QListWidgetItem * sel_item;
+    QListWidgetItem * sel_item = nullptr;
     STOP_TIMER(TimeSeriesGraph);
 
     // i_par and i_loc taken from sorted listboxes
@@ -206,8 +213,45 @@ void TSPlot::TimeSeriesGraph(int cb_index, int i_par, int i_loc, int i_layer)
     int nr_parameters = tsfile->get_count_parameters(cb_index);
     struct _location * location = tsfile->get_locations(cb_index);
     int nr_locations = tsfile->get_count_locations(cb_index);
+    auto releaseMetadata = [&]()
+    {
+        if (param != nullptr)
+        {
+            for (int i = 0; i < nr_parameters; ++i)
+            {
+                free(param[i].name);
+                free(param[i].unit);
+                free(param[i].comment);
+                if (param[i].dim_name != nullptr)
+                {
+                    for (long j = 0; j < param[i].ndim; ++j)
+                        free(param[i].dim_name[j]);
+                }
+                free(param[i].dim_name);
+                free(param[i].dim_id);
+                free(param[i].dim_val);
+            }
+            free(param);
+            param = nullptr;
+        }
+        free(location);
+        location = nullptr;
+    };
+
+    if (param == nullptr || location == nullptr ||
+        i_par < 0 || i_par >= lb_parameters->count() ||
+        i_loc < 0 || i_loc >= lb_locations->count())
+    {
+        releaseMetadata();
+        return;
+    }
 
     sel_item = lb_parameters->item(i_par);
+    if (sel_item == nullptr)
+    {
+        releaseMetadata();
+        return;
+    }
 #if defined (DEBUG)
     QString janm = sel_item->text();
 #endif
@@ -221,6 +265,11 @@ void TSPlot::TimeSeriesGraph(int cb_index, int i_par, int i_loc, int i_layer)
     }
 
     sel_item = lb_locations->item(i_loc);
+    if (sel_item == nullptr)
+    {
+        releaseMetadata();
+        return;
+    }
 #if defined (DEBUG)
     QString janm3 = sel_item->text();
 #endif
@@ -235,12 +284,25 @@ void TSPlot::TimeSeriesGraph(int cb_index, int i_par, int i_loc, int i_layer)
         }
     }
 
+    if (i_tsfile_par < 0 || i_tsfile_par >= nr_parameters ||
+        i_tsfile_loc < 0 || i_tsfile_loc >= nr_locations ||
+        nr_x_values <= 0 || x_values.empty())
+    {
+        releaseMetadata();
+        return;
+    }
+
     QString y_label_counter;
     QString yaxis_label = set_yaxis_label(param[i_tsfile_par].name, param[i_tsfile_par].unit, y_label_counter);
     customPlot->yAxis->setLabel(yaxis_label);
     START_TIMER(get_time_series);
     std::vector<double> y_values = tsfile->get_time_series(cb_index, std::string(param[i_tsfile_par].name), i_tsfile_loc, i_layer);
     STOP_TIMER(get_time_series);
+    if (y_values.empty() || y_values.size() < static_cast<size_t>(nr_x_values))
+    {
+        releaseMetadata();
+        return;
+    }
 
     // x-axis
     QString xaxis_label = tsfile->get_xaxis_label();
@@ -266,6 +328,12 @@ void TSPlot::TimeSeriesGraph(int cb_index, int i_par, int i_loc, int i_layer)
             }
         }
     }
+    if (nr_x_values < 2 || RefDate == nullptr || !RefDate->isValid())
+    {
+        releaseMetadata();
+        return;
+    }
+
     QSharedPointer<QCPAxisTickerDateTime> dateTimeTicker(new QCPAxisTickerDateTime);
     dateTimeTicker->setDateTimeSpec(Qt::UTC);
     dateTimeTicker->setTickOrigin(*RefDate);
@@ -366,6 +434,7 @@ void TSPlot::TimeSeriesGraph(int cb_index, int i_par, int i_loc, int i_layer)
 
     customPlot->graph()->setPen(graphPen);
     this->draw_data(x_val, y_val);
+    releaseMetadata();
 
     //assert(!listVal.empty());
     //double xmin = *std::min_element(x_val.begin(), x_val.end());
@@ -681,7 +750,29 @@ void TSPlot::contextMenuSaveAsPDF()
         filename = *it;
     }
     delete fd;
-    customPlot->savePdf(filename, customPlot->width(), customPlot->height(), QCP::epAllowCosmetic, QString("PlotCFTS"), QString("PlotCFTS"));
+
+    // 1. Save current on-screen sub-grid pens
+    QPen origXSubPen = customPlot->xAxis->grid()->subGridPen();
+    QPen origYSubPen = customPlot->yAxis->grid()->subGridPen();
+
+    // 2. Create temporary export pens with the desired pt width
+    QPen pdfXSubPen = origXSubPen;
+    pdfXSubPen.setWidthF(0.25);
+
+    QPen pdfYSubPen = origYSubPen;
+    pdfYSubPen.setWidthF(0.25);
+
+    customPlot->xAxis->grid()->setSubGridPen(pdfXSubPen);
+    customPlot->yAxis->grid()->setSubGridPen(pdfYSubPen);
+
+    // 3. Export to PDF (epNoCosmetic ensures fractional widths are respected)
+    customPlot->savePdf(filename, customPlot->width(), customPlot->height(), QCP::epNoCosmetic, QString("PlotCFTS"), QString("PlotCFTS"));
+
+    // 4. Restore the original on-screen sub-grid pens
+    customPlot->xAxis->grid()->setSubGridPen(origXSubPen);
+    customPlot->yAxis->grid()->setSubGridPen(origYSubPen);
+
+
 }
 
 void TSPlot::contextMenuRemoveSelectedGraph()
@@ -751,50 +842,61 @@ void TSPlot::contextMenuRemoveSelectedGraph()
 
 void TSPlot::onMouseMove(QMouseEvent *event)
 {
-    int i_time;
+    if (event == nullptr || customPlot == nullptr || tsfile == nullptr)
+        return;
 
-    double x = customPlot->xAxis->pixelToCoord(event->pos().x());
-    double y = customPlot->yAxis->pixelToCoord(event->pos().y());
-    // convert x to date time
-    QList<QDateTime> qdt_times = tsfile->get_qdt_times();
-    QDateTime * RefDate = tsfile->get_reference_date();
-    _time_series struct_time = tsfile->get_times();
-    std::vector<double> times = struct_time.times;
-    int nr_times = tsfile->get_count_times();
-    i_time = -1;
+    const int nrTimes = static_cast<int>(tsfile->get_count_times());
+    const QDateTime* referenceDate = tsfile->get_reference_date();
+    if (nrTimes < 2 || referenceDate == nullptr || !referenceDate->isValid())
+    {
+        customPlot->setToolTip(QString());
+        customPlot->setToolTipDuration(0);
+        return;
+    }
 
-    qint64 offset = RefDate->toSecsSinceEpoch();
-    if (x < times[0] + offset ||
-        x > times[nr_times-1] + offset )
+    const _time_series& timeSeries = tsfile->m_times;
+    const std::vector<double>& times = timeSeries.times;
+    if (times.size() < 2)
     {
-        // nothing
+        customPlot->setToolTip(QString());
+        customPlot->setToolTipDuration(0);
+        return;
     }
-    else
+
+    const double x = customPlot->xAxis->pixelToCoord(event->pos().x());
+    const double y = customPlot->yAxis->pixelToCoord(event->pos().y());
+    const double offset = static_cast<double>(referenceDate->toSecsSinceEpoch());
+    const double relativeX = x - offset;
+
+    if (relativeX < times.front() || relativeX > times.back())
     {
-        for (int i = 1; i < nr_times; i++)
-        {
-            if (times[i-1] + offset > x && x < times[i] + offset)
-            {
-                double alpha = (x - times[i - 1] - offset) / (times[i] - times[i - 1]);
-                double times_aver = (1.0 - alpha) * times[i - 1] +  alpha * times[i];
-                QDateTime qdt_aver = RefDate->addMSecs(1000. * times_aver);
-                QString qdt = qdt_aver.toString("hh:mm:ss.zzz, dd MMM yyyy");
-                if (floor(times[i] - times[i - 1]) - (times[i] - times[i - 1]) != 0.0 ||
-                    floor(times[i]) - times[i] != 0.0 ||
-                    floor(times[i-1]) - times[i-1] != 0.0 )  // timestep is smaller then one second
-                {
-                    qdt_aver = RefDate->addMSecs(1000.*times_aver);
-                    qdt = qdt_aver.toString("hh:mm:ss.zzz, dd MMM yyyy");
-                }
-                customPlot->setToolTipDuration(5000);
-                customPlot->setToolTip(QString("%1; %2").arg(qdt).arg(y));
-                break;
-            }
-            else
-            {
-                customPlot->setToolTipDuration(0);
-                customPlot->setToolTip(QString(""));
-            }
-        }
+        customPlot->setToolTip(QString());
+        customPlot->setToolTipDuration(0);
+        return;
     }
+
+    const auto upper = std::upper_bound(times.begin(), times.end(), relativeX);
+    if (upper == times.begin() || upper == times.end())
+    {
+        customPlot->setToolTip(QString());
+        customPlot->setToolTipDuration(0);
+        return;
+    }
+
+    const size_t i = static_cast<size_t>(std::distance(times.begin(), upper));
+    const double dt = times[i] - times[i - 1];
+    if (dt <= 0.0)
+    {
+        customPlot->setToolTip(QString());
+        customPlot->setToolTipDuration(0);
+        return;
+    }
+
+    const double alpha = (relativeX - times[i - 1]) / dt;
+    const double interpolatedTime = (1.0 - alpha) * times[i - 1] + alpha * times[i];
+    const QDateTime dateTime = referenceDate->addMSecs(qRound64(1000.0 * interpolatedTime));
+    const QString tooltipTime = dateTime.toString("hh:mm:ss.zzz, dd MMM yyyy");
+
+    customPlot->setToolTipDuration(5000);
+    customPlot->setToolTip(QString("%1; %2").arg(tooltipTime).arg(y));
 }

@@ -71,6 +71,8 @@ MainWindow::MainWindow(QDir exec_dir_in, QDir startup_dir_in)
     dim_at_location = -1;
     nr_plot = -1;
     m_fil_index = -1;
+    openedUgridFile = nullptr;
+    cplot = nullptr;
 
     QSize ssize = QGuiApplication::primaryScreen()->size();
     int scr_width = ssize.width();  // returns screen width
@@ -115,6 +117,22 @@ MainWindow::MainWindow(QDir exec_dir_in, QDir startup_dir_in)
 }
 MainWindow::~MainWindow()
 {
+    if (openedUgridFile != nullptr)
+    {
+        for (int i = 0; i <= m_fil_index; ++i)
+            delete openedUgridFile[i];
+        free(openedUgridFile);
+        openedUgridFile = nullptr;
+    }
+    if (cplot != nullptr)
+    {
+        for (int i = 0; i <= nr_plot; ++i)
+            delete cplot[i];
+        free(cplot);
+        cplot = nullptr;
+    }
+    delete icon;
+    icon = nullptr;
 }
 
 void MainWindow::createActions()
@@ -261,28 +279,16 @@ void MainWindow::openFile()
 void MainWindow::openFile(QFileInfo ncfile, FILE_TYPE type)
 {
     START_TIMERN(openFile)
-    int ncid;
-    char * fname = strdup(ncfile.absoluteFilePath().toUtf8());
-    int status = nc_open(fname, NC_NOWRITE, &ncid);
-    (void)nc_close(ncid);
-    free(fname); fname = nullptr;
-
-    if (status != NC_NOERR)
+    // Avoid a separate open/close probe here. TSFILE::read() performs the
+    // authoritative open and reports the NetCDF error.
+    for (int i = 0; i < lb_filenames->count(); ++i)
     {
-        QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Cannot open netCDF file:\n%1\nThis filename is not supported by this Climate and Forecast time series plot program.").arg(ncfile.absoluteFilePath()));
-        return;
-    }
-    // If file already opened, do not open it again.
-    // test is performed on absolutePath
-    for (int i = 0; i < lb_filenames->count(); i++)
-    {
-        if ( &(this->openedUgridFile[i]) != NULL)
+        if (openedUgridFile != nullptr && openedUgridFile[i] != nullptr &&
+            openedUgridFile[i]->fname.absoluteFilePath() == ncfile.absoluteFilePath())
         {
-            if (QString(this->openedUgridFile[i]->fname.absoluteFilePath()) == QString(ncfile.absoluteFilePath()))
-            {
-                QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("File is already opened:\n%1").arg(ncfile.absoluteFilePath()));
-                return;
-            }
+            QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning",
+                QObject::tr("File is already opened:\n%1").arg(ncfile.absoluteFilePath()));
+            return;
         }
     }
     m_fil_index += 1;
@@ -303,8 +309,26 @@ void MainWindow::openFile(QFileInfo ncfile, FILE_TYPE type)
     }
     else
     {
-        QMessageBox::information(this, QString(getprogramstring_plotcfts()) + " - Information", QObject::tr("File is not opened:\n%1").arg(ncfile.absoluteFilePath()));
-        this->close();
+        // Roll back only the file that failed to load. Do not close files
+        // that the user has already opened successfully.
+        delete this->openedUgridFile[m_fil_index];
+        this->openedUgridFile[m_fil_index] = nullptr;
+        --m_fil_index;
+        if (m_fil_index < 0)
+        {
+            free(this->openedUgridFile);
+            this->openedUgridFile = nullptr;
+        }
+        else
+        {
+            auto* resized = static_cast<TSFILE**>(realloc(
+                this->openedUgridFile,
+                sizeof(TSFILE*) * static_cast<size_t>(m_fil_index + 1)));
+            if (resized != nullptr)
+                this->openedUgridFile = resized;
+        }
+        QMessageBox::information(this, QString(getprogramstring_plotcfts()) + " - Information",
+            QObject::tr("File is not opened:\n%1").arg(ncfile.absoluteFilePath()));
     }
     STOP_TIMER(openFile)
 }
@@ -1635,10 +1659,24 @@ void MainWindow::plot_button_clicked()
     }
 
     QWidget * qw = new QWidget();
-    connect(qw, SIGNAL(destroyed()), this, SLOT(destroyed()));
-
     qw->setAttribute(Qt::WA_DeleteOnClose, true);
     this->cplot[nr_plot] = new TSPlot(qw, *icon, nr_plot);
+    TSPlot* plot = this->cplot[nr_plot];
+    connect(qw, &QObject::destroyed, this, [this, plot]()
+    {
+        for (int i = 0; i <= nr_plot; ++i)
+        {
+            if (cplot != nullptr && cplot[i] == plot)
+            {
+                // The QWidget and its child QCustomPlot have already been
+                // destroyed; QPointer makes TSPlot's destructor safe here.
+                delete cplot[i];
+                cplot[i] = nullptr;
+                break;
+            }
+        }
+        update_cb_add_to_plot();
+    });
     this->cplot[nr_plot]->add_to_plot(tsfile, lb_parameters, lb_locations, lb_times, cb_par_loc, sb_layer, pb_add_to_plot);
     this->cplot[nr_plot]->draw_plot(nr_plot, txt, base_name);
 
@@ -1696,7 +1734,8 @@ void MainWindow::destroyed()
             objj = this->cplot[i]->get_parent();
             if (obj == objj)
             {
-                this->cplot[i] = NULL;
+                delete this->cplot[i];
+                this->cplot[i] = nullptr;
             }
         }
     }
@@ -1707,6 +1746,11 @@ void MainWindow::plot_button_add_clicked()
     int selected_plot = -1;
 
     int i_file = lb_filenames->currentRow();
+    if (i_file < 0 || i_file > m_fil_index || openedUgridFile == nullptr ||
+        openedUgridFile[i_file] == nullptr || cplot == nullptr)
+    {
+        return;
+    }
     TSFILE * tsfile = this->openedUgridFile[i_file];
 
     QString text = cb_add_to_plot->currentText();
@@ -1726,7 +1770,16 @@ void MainWindow::contextMenuFileListBox(const QPoint &pos)
     if (nr_files == 0) { return; }
 
     int i_file = lb_filenames->indexAt(pos).row();
+    if (i_file < 0 || i_file >= nr_files || openedUgridFile == nullptr)
+    {
+        return;
+    }
+
     TSFILE * tsfile = this->openedUgridFile[i_file];
+    if (i_file < 0 || i_file >= nr_files || openedUgridFile == nullptr)
+    {
+        return;
+    }
 
     submenu.addAction("Toggle pre-selection of parameter(s) and locations(s)");
     submenu.addAction("Reread file");
@@ -1740,16 +1793,48 @@ void MainWindow::contextMenuFileListBox(const QPoint &pos)
     }
     if (rightClickItem && rightClickItem->text().contains("Reread file"))
     {
-        long ierr = tsfile->read(this->pgBar);
+        bool hasOpenPlot = false;
+        for (int i = 0; i <= nr_plot; ++i)
+            hasOpenPlot = hasOpenPlot || (cplot != nullptr && cplot[i] != nullptr);
+        if (hasOpenPlot)
+        {
+            QMessageBox::information(this, QString(getprogramstring_plotcfts()) + " - Information",
+                tr("Close the plot windows before rereading a file."));
+            return;
+        }
+
+        // Read into a fresh object. If rereading fails, retain the original
+        // file object and its already loaded metadata.
+        TSFILE* replacement = new TSFILE(tsfile->fname, tsfile->type);
+        const long ierr = replacement->read(this->pgBar);
         if (ierr == 0)
         {
-            updateFileListBox(tsfile);
-            updateListBoxes(tsfile);
+            delete this->openedUgridFile[i_file];
+            this->openedUgridFile[i_file] = replacement;
+            updateFileListBox(replacement);
+            updateListBoxes(replacement);
+        }
+        else
+        {
+            delete replacement;
         }
         this->pgBar->hide();
     }
     if (rightClickItem && rightClickItem->text().contains("Delete"))
     {
+        // TSPlot keeps a non-owning pointer to its source TSFILE. Do not
+        // destroy a file while plot windows are still open.
+        bool hasOpenPlot = false;
+        for (int i = 0; i <= nr_plot; ++i)
+            hasOpenPlot = hasOpenPlot || (cplot != nullptr && cplot[i] != nullptr);
+        if (hasOpenPlot)
+        {
+            QMessageBox::information(this, QString(getprogramstring_plotcfts()) + " - Information",
+                tr("Close the plot windows before deleting a file."));
+            return;
+        }
+
+        delete tsfile;
         for (int j = i_file; j < nr_files-1; j++)
         {
             this->openedUgridFile[j] = this->openedUgridFile[j+1];
@@ -1758,16 +1843,12 @@ void MainWindow::contextMenuFileListBox(const QPoint &pos)
         nr_files -= 1;
         m_fil_index -= 1;
         lb_filenames->blockSignals(true);
-        lb_filenames->takeItem(i_file);
+        delete lb_filenames->takeItem(i_file);
         lb_filenames->blockSignals(false);
+        m_fil_index = nr_files - 1;
         if (nr_files > 0)
         {
-            char count[11];
-            QString * text1 = new QString("Filenames (count ");
-            sprintf_s(count, sizeof(count), "%d", lb_filenames->count());
-            text1->append(count);
-            text1->append(")");
-            gb_filenames->setTitle(*text1);
+            gb_filenames->setTitle(tr("Filenames (count %1)").arg(lb_filenames->count()));
 
             i_file = std::min(i_file, nr_files - 1);
             lb_filenames->setCurrentRow(i_file);
@@ -1780,6 +1861,8 @@ void MainWindow::contextMenuFileListBox(const QPoint &pos)
         }
         else
         {
+            free(this->openedUgridFile);
+            this->openedUgridFile = nullptr;
             // clean combobox, spinners, listboxes and meta data
             lb_filenames->setToolTip("");
 
@@ -1801,8 +1884,8 @@ void MainWindow::close()
     {
         TSFILE * tsfile = this->openedUgridFile[i_file];
         delete tsfile;
-        this->openedUgridFile[i_file] = NULL;
-        lb_filenames->takeItem(i_file);
+        this->openedUgridFile[i_file] = nullptr;
+        delete lb_filenames->takeItem(i_file);
     }
     lb_filenames->setToolTip("");
     lb_filenames->blockSignals(false);
@@ -1818,12 +1901,17 @@ void MainWindow::close()
     // delete all plots
     for (int i_plot = 0; i_plot < nr_plot + 1; i_plot++)
     {
-        TSPlot * tsplot = this->cplot[i_plot];
+        TSPlot * tsplot = (this->cplot != nullptr) ? this->cplot[i_plot] : nullptr;
         delete tsplot;
-        this->cplot[i_plot] = NULL;
+        if (this->cplot != nullptr)
+            this->cplot[i_plot] = nullptr;
     }
-
-
+    free(this->cplot);
+    this->cplot = nullptr;
+    free(this->openedUgridFile);
+    this->openedUgridFile = nullptr;
+    nr_plot = -1;
+    m_fil_index = -1;
 }
 void MainWindow::exit()
 {
