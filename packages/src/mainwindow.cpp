@@ -35,13 +35,6 @@
 #include "netcdf.h"
 #include "perf_timer.h"
 
-QString selectedFilter;
-QVBoxLayout * showFilenameLayout;
-QGridLayout * showMetaLayout;
-QHBoxLayout * showPLTLayout;
-QHBoxLayout * showPlotLayout;
-QHBoxLayout * showComboBoxLayout;
-
 QDir _exec_dir;
 QDir _startup_dir;
 char * fileTypeString;
@@ -1576,8 +1569,8 @@ void MainWindow::createComboBox()
     font.setBold(true);
     gb_combobox->setFont(font);
 
-    QHBoxLayout * cb_layout = new QHBoxLayout();
-    QHBoxLayout * cb_group = new QHBoxLayout();
+    cb_layout = new QHBoxLayout();
+    cb_group = new QHBoxLayout();
 
     cb_par_loc = new QComboBox();
     cb_par_loc->setSizeAdjustPolicy(QComboBox::AdjustToContents);

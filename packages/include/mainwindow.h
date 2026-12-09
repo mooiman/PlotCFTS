@@ -197,6 +197,16 @@ private:
     QComboBox * cb_add_to_plot;
     QLabel * cb_add_to_plot_prefix;
 
+// Layouts
+    QString selectedFilter;
+    QVBoxLayout * showFilenameLayout;
+    QGridLayout * showMetaLayout;
+    QHBoxLayout * showPLTLayout;
+    QHBoxLayout * showPlotLayout;
+    QHBoxLayout * showComboBoxLayout;
+    QHBoxLayout * cb_layout;
+    QHBoxLayout * cb_group;
+
 // Global attributes data
     QTableView * table;
     QStandardItemModel * table_model;
