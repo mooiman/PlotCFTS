@@ -6,6 +6,11 @@
 \newcommand{\netcdf}{netCDF\xspace}
 \newcommand{\cfstandard}{\textit{Climate and Forecast 1.7 Convention}\xspace}
 
+\newcommand{\GitUrl}{\input{git_url.tex}}
+\newcommand{\GitBranch}{\input{git_branch.tex}}
+\newcommand{\GitDate}{\input{git_date.tex}}
+\newcommand{\GitHash}{\input{git_hash.tex}}
+
 \usepackage{xstring}
 \usepackage{catchfile}
 
@@ -449,12 +454,13 @@ $ plotcfts --ncfile <filename>
 %--------------------------------------------------------------------------------
 \section{Version control information}
 The source code is available on GitHub:
-\setgitdirectory{../.git}
-\begin{tabular}{@{}p{20mm}@{}p{0mm}p{\textwidth-20mm-24pt}}
-    \textbf{Repository} & \textbf{:} & \gitrepository \\
-    \textbf{Branch} & \textbf{:} & \gitbranch \\
-    \textbf{Hash} & \textbf{:} & \githash
-\end{tabular}
+\begin{tabbing}
+    \textbf{Repository}\=\textbf{:} \=  \GitUrl \kill
+    \textbf{Repository}\>\textbf{:} \>  \GitUrl \\
+    \textbf{Branch}    \>\textbf{:} \>  \GitBranch \\
+    \textbf{Date}      \>\textbf{:} \>  \GitDate \\
+    \textbf{Hash}      \>\textbf{:} \>  \GitHash
+\end{tabbing}
 
 %------------------------------------------------------------------------------
 \end{document}
