@@ -195,7 +195,6 @@ long TSFILE::read(QProgressBar * pgBar)
     if (status != NC_NOERR)
     {
         m_ncid = -1;
-        QMessageBox::warning(NULL, QString(getprogramstring_plotcfts()) + " - Warning", QObject::tr("Cannot open file: %1").arg(this->fname.absoluteFilePath()));
         return 1;
     }
     pgBar->setValue(100);

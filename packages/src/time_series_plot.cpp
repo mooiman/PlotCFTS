@@ -148,7 +148,7 @@ void TSPlot::draw_plot(int nr_plot, QString txt, QString fname)
     customPlot->setInteractions(QCP::iRangeDrag | QCP::iRangeZoom | QCP::iSelectAxes | QCP::iSelectLegend | QCP::iSelectPlottables);
     customPlot->axisRect()->setupFullAxesBox();
 
-    customPlot->legend->setVisible(true);
+    customPlot->legend->setVisible(false);
     QFont legendFont = font();
     legendFont.setPointSize(10);
     customPlot->legend->setFont(legendFont);
@@ -687,37 +687,26 @@ void TSPlot::graphDoubleClicked(QCPAbstractPlottable *plottable, int dataIndex)
 void TSPlot::contextMenuRequest(QPoint pos)
 {
     QMenu *menu = new QMenu(this);
+    // general context menu on graphs requested
+    QAction * location_name= new QAction();
+    menu->addAction(location_name);
+    menu->addSeparator();
+    location_name->setVisible(false);
 
-    if (customPlot->legend->selectTest(pos, false) >= 0) // context menu on legend requested
+    for (int i = 0; i<customPlot->graphCount(); ++i)
     {
-        menu->addAction("Move to top left", this, SLOT(moveLegend()))->setData((int)(Qt::AlignTop | Qt::AlignLeft));
-        menu->addAction("Move to top center", this, SLOT(moveLegend()))->setData((int)(Qt::AlignTop | Qt::AlignHCenter));
-        menu->addAction("Move to top right", this, SLOT(moveLegend()))->setData((int)(Qt::AlignTop | Qt::AlignRight));
-        menu->addAction("Move to bottom right", this, SLOT(moveLegend()))->setData((int)(Qt::AlignBottom | Qt::AlignRight));
-        menu->addAction("Move to bottom left", this, SLOT(moveLegend()))->setData((int)(Qt::AlignBottom | Qt::AlignLeft));
-    }
-    else  // general context menu on graphs requested
-    {
-        QAction * location_name= new QAction();
-        menu->addAction(location_name);
-        menu->addSeparator();
-        location_name->setVisible(false);
-
-        for (int i = 0; i<customPlot->graphCount(); ++i)
+        QCPGraph *graph = customPlot->graph(i);
+        if (graph->selected())
         {
-            QCPGraph *graph = customPlot->graph(i);
-            if (graph->selected())
-            {
-                location_name->setVisible(true);
-                location_name->setText(QString("Legend item: %1").arg(graph->name()));
-                break;
-            }
+            location_name->setVisible(true);
+            location_name->setText(QString("Legend item: %1").arg(graph->name()));
+            break;
         }
-
-        menu->addAction("Rescale axes", this, SLOT(contextMenuRescaleAxes()));
-        menu->addAction("Remove selected graph", this, SLOT(contextMenuRemoveSelectedGraph()));
-        menu->addAction("Print to PDF", this, SLOT(contextMenuSaveAsPDF()));
     }
+
+    menu->addAction("Rescale axes", this, SLOT(contextMenuRescaleAxes()));
+    menu->addAction("Remove selected graph", this, SLOT(contextMenuRemoveSelectedGraph()));
+    menu->addAction("Print to PDF", this, SLOT(contextMenuSaveAsPDF()));
 
     menu->popup(customPlot->mapToGlobal(pos));
 }

@@ -34,6 +34,7 @@
 #include "time_series_plot.h"
 #include "netcdf.h"
 #include "perf_timer.h"
+#include <QtCore/QDebug>
 
 QDir _exec_dir;
 QDir _startup_dir;
@@ -131,7 +132,8 @@ MainWindow::~MainWindow()
 void MainWindow::createActions()
 {
 // File menu
-    openAct = new QAction(QIcon(":/images/new.png"), tr("&Open ..."), this);
+    openAct = new QAction(QIcon(":/images/open.png"),tr("&Open ..."), this);
+    openAct->setIconVisibleInMenu(true);
     openAct->setShortcut(tr("Ctrl+O"));
     openAct->setStatusTip(tr("Open Climate and Forecast compliant Time Series file"));
     openAct->setEnabled(true);
@@ -143,13 +145,13 @@ void MainWindow::createActions()
     closeAct->setEnabled(true);
     connect(closeAct, SIGNAL(triggered()), this, SLOT(close()));
 
-    openPreSelect = new QAction(tr("&Open Pre-selection ..."), this);
+    openPreSelect = new QAction(QIcon(":/images/open.png"),tr("&Open Pre-selection ..."), this);
     //preSelect->setShortcut(tr("Ctrl+C"));
     openPreSelect->setStatusTip(tr("Open file with pre-selected parameters and locations"));
     openPreSelect->setEnabled(false);
     connect(openPreSelect, SIGNAL(triggered()), this, SLOT(OpenPreSelection()));
 
-    savePreSelect = new QAction(tr("&Save Pre-selection ..."), this);
+    savePreSelect = new QAction(QIcon(":/images/save.png"),tr("&Save Pre-selection ..."), this);
     //preSelect->setShortcut(tr("Ctrl+C"));
     savePreSelect->setStatusTip(tr("Save pre-selected parameters and locations"));
     savePreSelect->setEnabled(true);
@@ -162,7 +164,7 @@ void MainWindow::createActions()
     connect(exitAct, SIGNAL(triggered()), this, SLOT(exit()));
 
     // Export menu
-    ecsvAct = new QAction(tr("&Export to CSV ..."), this);
+    ecsvAct = new QAction(QIcon(":/images/export.png"),tr("&Export to CSV ..."), this);
     ecsvAct->setShortcut(tr("Ctrl+E"));
     ecsvAct->setStatusTip(tr("Export selection to Comma Separated Value file"));
     ecsvAct->setEnabled(false);
@@ -216,7 +218,7 @@ void MainWindow::createStatusBar()
     label->setFrameShadow(QFrame::Sunken);
     statusBar()->addWidget(label);
 
-    QString text1 = QString("QCustomPlot version 2.1.1 (6 November 2022)");
+    QString text1 = QString("QCustomPlot version 2.1.1 (adjusted)");
     label = new QLabel(text1, this);
     label->setFrameShape(QFrame::Panel);
     label->setFrameShadow(QFrame::Sunken);

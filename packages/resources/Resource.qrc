@@ -7,5 +7,6 @@
         <file>open.png</file>
         <file>paste.png</file>
         <file>save.png</file>
+        <file>plotcfts.png</file>
     </qresource>
 </RCC>

@@ -3,7 +3,7 @@ message("*** Enter packages directory ***")
 message("********************************") 
 
 set(CMAKE_AUTOMOC ON)
-# set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTORCC ON)
 # set(CMAKE_AUTOUIC ON)
 
 set(exe_name PlotCFTS)
@@ -37,7 +37,10 @@ set(source_files
     src/time_series_plot.cpp
 )
 
-qt_add_executable(${exe_name} ${source_files} ${headers_files})
+set(resource_files
+    resources/Resource.qrc
+)
+qt_add_executable(${exe_name} ${source_files} ${headers_files} ${resource_files})
 
 # Combine the two custom target definitions into one
 add_custom_target(
@@ -83,6 +86,8 @@ else()
 endif()
 
 set_property(TARGET ${exe_name} PROPERTY WIN32_EXECUTABLE true)
+
+message(STATUS "QT6_DIR                = ${Qt6_DIR}")
 
 set(install_dir ${CMAKE_BINARY_DIR})
 set(build_dir ${CMAKE_BINARY_DIR})

@@ -23,7 +23,34 @@
 **          Version: 2.1.1                                                **
 ****************************************************************************/
 
+#include <QtWidgets/QMenu>
+#include <QtGui/QContextMenuEvent>
 #include "qcustomplot.h"
+
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
+#include <QtGui/QColor>
+#include <QtCore/QEvent>
+#include <QtWidgets/QFrame>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QInputDialog>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMainWindow>
+#include <QtGui/QPainter>
+#include <QtGui/QPen>
+#include <QtWidgets/QScrollArea>
+#include <QtCore/QTimer>
+#include <QtCore/QSignalBlocker>
+#include <QtCore/QPointer>
+#include <QtWidgets/QVBoxLayout>
+#include <QtWidgets/QWidget>
+#include <QtGui/QPixmap>
+#include <QtCore/QtMath>
+#include <QtGui/QFontMetrics>
+#include <QtWidgets/QStyle>
+#include <QtCore/QSize>
 
 
 /* including file 'src/vector2d.cpp'       */
@@ -13601,6 +13628,740 @@ QCP::Interaction QCPAbstractItem::selectionCategory() const
 
 /* end of documentation of public members */
 
+//==============================================================================
+/*!
+  A QWidget-based legend overlay. The normal QCustomPlot legend remains part of the
+  layout API, but is hidden by default; this widget supplies independent checkbox
+  and name-click hit targets.
+*/
+class QCPOverlayLegendIcon : public QWidget
+{
+public:
+  explicit QCPOverlayLegendIcon(QCPAbstractPlottable *plottable, QWidget *parent=nullptr) :
+    QWidget(parent), mPlottable(plottable)
+  {
+    setFixedSize(30, 18);
+    setAttribute(Qt::WA_TransparentForMouseEvents, false);  // janm: was true, but then clicks don't work
+  }
+
+void setHighlighted(bool highlighted)
+{
+  if (mHighlighted == highlighted)
+    return;
+
+  mHighlighted = highlighted;
+
+  updateGeometry();
+  update();
+  repaint();
+}
+
+  bool mHighlighted = false;
+  bool isHighlighted() const
+    {
+        return mHighlighted;
+    }
+protected:
+    bool eventFilter(QObject *obj, QEvent *event) override
+{
+    if (event->type() == QEvent::Wheel)
+    {
+        event->accept();
+        return true;
+    }
+
+    return QWidget::eventFilter(obj, event);
+}
+
+protected:
+  void paintEvent(QPaintEvent *) override
+  {
+    if (!mPlottable)
+      return;
+
+    QCPPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const QPointF left(2, height()/2.0);
+    const QPointF right(width()-2, height()/2.0);
+
+
+    if (QCPGraph *graph = qobject_cast<QCPGraph*>(mPlottable.data()))
+    {
+        painter.setPen(graph->pen());
+
+        if (graph->lineStyle() != QCPGraph::lsNone)
+            painter.drawLine(left, right);
+
+        //janm const QCPScatterStyle scatter = graph->scatterStyle();
+        //janm 
+        //janm if (!scatter.isNone())
+        //janm     scatter.drawShape(&painter, rect().center());
+    }
+
+    if (mPlottable->visible())
+    {
+        if (mHighlighted)
+        {
+            QPen highlightPen(QColor(0, 105, 220));
+            highlightPen.setWidth(2);
+            painter.setPen(highlightPen);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRect(rect().adjusted(1, 1, -2, -2));
+        }
+    }
+  }
+protected:
+    void wheelEvent(QWheelEvent *event) override
+    {
+        // Always consume the wheel event.
+        // This prevents QCustomPlot from receiving it and zooming the graphs.
+        event->accept();
+    }
+private:
+  QPointer<QCPAbstractPlottable> mPlottable;
+};
+
+class QCPOverlayCheckBox : public QCheckBox
+{
+public:
+    using QCheckBox::QCheckBox;
+
+protected:
+    bool eventFilter(QObject *obj, QEvent *event) override
+    {
+    if (event->type() == QEvent::Wheel)
+    {
+        event->accept();
+        return true;
+    }
+
+    return QWidget::eventFilter(obj, event);
+    }
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        QCheckBox::paintEvent(event);
+
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+
+        QStyleOptionButton option;
+        option.initFrom(this);
+        option.rect = rect();
+
+        // Obtain the actual indicator rectangle from the active Qt style
+        QRect indicatorRect = style()->subElementRect(
+            QStyle::SE_CheckBoxIndicator,
+            &option,
+            this
+        );
+
+        // Draw a 1 pt boundary around the checkbox indicator
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(QColor(70, 70, 70), 1.0));
+        painter.drawRect(
+            QRectF(indicatorRect).adjusted(0.5, 0.5, -0.5, -0.5)
+        );
+    }
+};
+
+// A legend name behaves like the standard QCustomPlot legend item: a
+// double-click opens an editor for the associated plottable's name.
+class QCPOverlayLegendNameButton : public QPushButton
+{
+public:
+  explicit QCPOverlayLegendNameButton(QCPAbstractPlottable *plottable, QWidget *parent=nullptr) :
+    QPushButton(plottable ? plottable->name() : QString(), parent),
+    mPlottable(plottable)
+  {
+  }
+
+protected:
+    bool eventFilter(
+    QObject *obj, QEvent *event) override
+{
+    if (event->type() == QEvent::Wheel)
+    {
+        event->accept();
+        return true;
+    }
+
+    return QWidget::eventFilter(obj, event);
+}
+protected:
+  void mouseDoubleClickEvent(QMouseEvent *event) override
+  {
+    if (event->button() == Qt::LeftButton && mPlottable)
+    {
+      // Use a standalone dialog with the application's standard palette.
+      // This prevents a dark/black stylesheet inherited from the plot or
+      // legend from affecting the name editor.
+      QInputDialog dialog;
+      dialog.setWindowIcon(window()->windowIcon());
+      dialog.setWindowTitle(QStringLiteral("PlotCFTS"));
+      dialog.setLabelText(QStringLiteral("New graph name:"));
+      dialog.setInputMode(QInputDialog::TextInput);
+      dialog.setTextValue(mPlottable->name());
+      dialog.setStyle(QApplication::style());
+      dialog.setPalette(QApplication::style()->standardPalette());
+      dialog.setStyleSheet(QString());
+      dialog.setAutoFillBackground(true);
+      if (dialog.exec() == QDialog::Accepted)
+      {
+        const QString newName = dialog.textValue();
+        mPlottable->setName(newName);
+        setText(newName);
+      }
+      event->accept();
+      return;
+    }
+    QPushButton::mouseDoubleClickEvent(event);
+  }
+
+private:
+  QPointer<QCPAbstractPlottable> mPlottable;
+};
+
+class QCPOverlayLegend : public QWidget
+{
+    QList<QCPOverlayLegendNameButton*> mNameButtons;
+public:
+  explicit QCPOverlayLegend(QCustomPlot *plot) :
+    QWidget(plot),
+    mPlot(plot),
+    mScrollArea(new QScrollArea(this)),
+    mContents(new QWidget),
+    mRowsLayout(new QVBoxLayout)
+  {
+    setObjectName(QStringLiteral("qcpOverlayLegend"));
+    setAttribute(Qt::WA_StyledBackground, true);
+    setStyleSheet(QStringLiteral(
+      "QWidget#qcpOverlayLegend { background: rgba(255,255,255,255); "
+      "border: none; border-radius: 0px; }"));
+
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(5, 5, 5, 5);
+    outer->setSpacing(0);
+
+    mScrollArea->installEventFilter(this);
+    mScrollArea->viewport()->installEventFilter(this);
+    mScrollArea->setWidgetResizable(true);
+    mScrollArea->setFrameShape(QFrame::NoFrame);
+    mScrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    mScrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    mContents->setLayout(mRowsLayout);
+    mRowsLayout->setContentsMargins(0, 0, 0, 0);
+    mRowsLayout->setSpacing(2);
+    mScrollArea->setWidget(mContents);
+    outer->addWidget(mScrollArea);
+
+    mTimer = new QTimer(this);
+    mTimer->setInterval(250);
+    QObject::connect(mTimer, &QTimer::timeout, this, [this]() { synchronize(); });
+    mTimer->start();
+
+    plot->installEventFilter(this);
+    installContextMenuFilters(this);
+    synchronize();
+    updatePosition();
+    show();
+    raise();
+  }
+
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override
+  {
+    if (watched == mPlot &&
+        (event->type() == QEvent::Resize || event->type() == QEvent::Show))
+      updatePosition();
+
+    // Only events originating inside the overlay are consumed here. In
+    // particular, right-clicks in the plot area must reach TSPlot's context menu.
+    QWidget *watchedWidget = qobject_cast<QWidget*>(watched);
+    const bool insideOverlay = watchedWidget &&
+      (watchedWidget == this || isAncestorOf(watchedWidget));
+
+    if (insideOverlay && event->type() == QEvent::MouseButtonPress)
+    {
+      auto *mouseEvent = static_cast<QMouseEvent*>(event);
+      if (mouseEvent->button() == Qt::RightButton)
+      {
+        showLocationMenu(mouseEvent->globalPos());
+        mouseEvent->accept();
+        return true;
+      }
+    }
+
+    if (insideOverlay && event->type() == QEvent::ContextMenu)
+    {
+      auto *contextEvent = static_cast<QContextMenuEvent*>(event);
+      showLocationMenu(contextEvent->globalPos());
+      contextEvent->accept();
+      return true;
+    }
+
+    if (insideOverlay && event->type() == QEvent::Wheel)
+    {
+        QWheelEvent *wheelEvent =
+            static_cast<QWheelEvent*>(event);
+
+        // Forward scrolling to the legend's scrollbar
+        wheelEvent->accept();
+
+        const int delta = wheelEvent->angleDelta().y();
+
+        if (delta != 0)
+        {
+            QScrollBar *scrollBar =
+                mScrollArea->verticalScrollBar();
+
+            const int steps = delta / 120;
+
+            scrollBar->setValue(
+                scrollBar->value()
+                - steps * scrollBar->singleStep() * 3
+            );
+        }
+
+        return true;
+    }
+
+    return QWidget::eventFilter(watched, event);
+  }
+
+  void paintEvent(QPaintEvent *event) override
+  {
+    QWidget::paintEvent(event);
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    QPen framePen(QColor(70, 70, 70));
+    framePen.setWidth(1);
+    painter.setPen(framePen);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRect(rect().adjusted(1.5, 1.5, -1.5, -1.5));
+  }
+
+private:
+  void installContextMenuFilters(QWidget *widget)
+  {
+    if (!widget)
+      return;
+    widget->installEventFilter(this);
+    const auto children = widget->findChildren<QWidget*>();
+    for (QWidget *child : children)
+      child->installEventFilter(this);
+  }
+
+  void showLocationMenu(const QPoint &globalPos)
+  {
+    QMenu menu;
+    QAction *topLeft = menu.addAction(QStringLiteral("Move to top left"));
+    QAction *topCenter = menu.addAction(QStringLiteral("Move to top center"));
+    QAction *topRight = menu.addAction(QStringLiteral("Move to top right"));
+    QAction *bottomRight = menu.addAction(QStringLiteral("Move to bottom right"));
+    QAction *bottomLeft = menu.addAction(QStringLiteral("Move to bottom left"));
+
+    QAction *chosen = menu.exec(globalPos);
+    if (chosen == topLeft)
+      mAlignment = Qt::AlignTop | Qt::AlignLeft;
+    else if (chosen == topCenter)
+      mAlignment = Qt::AlignTop | Qt::AlignHCenter;
+    else if (chosen == topRight)
+      mAlignment = Qt::AlignTop | Qt::AlignRight;
+    else if (chosen == bottomRight)
+      mAlignment = Qt::AlignBottom | Qt::AlignRight;
+    else if (chosen == bottomLeft)
+      mAlignment = Qt::AlignBottom | Qt::AlignLeft;
+    else
+      return;
+
+    updatePosition();
+    if (mPlot)
+      mPlot->replot(QCustomPlot::rpQueuedReplot);
+  }
+
+  void synchronize()
+  {
+    if (!mPlot)
+      return;
+
+    QList<QCPAbstractPlottable*> current;
+    QStringList currentNames;
+    for (int i = 0; i < mPlot->plottableCount(); ++i)
+    {
+      QCPAbstractPlottable *plottable = mPlot->plottable(i);
+      if (plottable)
+      {
+        current.append(plottable);
+        currentNames.append(plottable->name());
+      }
+    }
+
+    if (current != mPlottables || currentNames != mNames)
+    {
+      mPlottables = current;
+      mNames = currentNames;
+      rebuildRows();
+    }
+    else
+    {
+        for (int i = 0; i < mPlottables.size(); ++i)
+        {
+          if (i < mCheckBoxes.size() && mPlottables.at(i))
+          {
+            const QSignalBlocker blocker(mCheckBoxes.at(i));
+            mCheckBoxes.at(i)->setChecked(mPlottables.at(i)->visible());
+          }
+
+          if (i < mIcons.size() && mPlottables.at(i))
+          {
+            const bool selected =
+                !mPlottables.at(i)->selection().isEmpty();
+
+            mIcons.at(i)->setHighlighted(selected);
+          }
+        }    
+    }
+    updatePosition();
+  }
+
+  void rebuildRows()
+  {
+    while (QLayoutItem *item = mRowsLayout->takeAt(0))
+    {
+      if (QWidget *widget = item->widget())
+        widget->deleteLater();
+      delete item;
+    }
+    mCheckBoxes.clear();
+    mIcons.clear();
+    mNameButtons.clear();
+
+    for (int i = 0; i < mPlottables.size(); ++i)
+    {
+      QCPAbstractPlottable *plottable = mPlottables.at(i);
+      if (!plottable)
+        continue;
+
+      auto *row = new QWidget(mContents);
+      auto *rowLayout = new QHBoxLayout(row);
+      rowLayout->setContentsMargins(1, 0, 1, 0);
+      rowLayout->setSpacing(3);
+
+        auto *legendIcon = new QCPOverlayLegendIcon(plottable, row);
+        //legendIcon->installEventFilter(this);
+        legendIcon->setHighlighted( !plottable->selection().isEmpty() );
+        rowLayout->addWidget(legendIcon, 0, Qt::AlignVCenter);
+        mIcons.append(legendIcon);
+
+      QCheckBox* checkBox = new QCPOverlayCheckBox(row);  // janm: was QCheckBox, but then the checkbox is not styled correctly
+      //checkBox->installEventFilter(this);
+      checkBox->setChecked(plottable->visible());
+      checkBox->setToolTip(QStringLiteral("Show/hide this graph"));
+      checkBox->setFocusPolicy(Qt::NoFocus);
+      checkBox->setFixedWidth(18);
+      rowLayout->addWidget(checkBox, 0, Qt::AlignVCenter);
+
+      auto *nameButton = new QCPOverlayLegendNameButton(plottable, row);
+
+      mNameButtons.append(nameButton);
+      //nameButton->installEventFilter(this);
+      nameButton->setFlat(true);
+      nameButton->setCursor(Qt::PointingHandCursor);
+      nameButton->setFocusPolicy(Qt::NoFocus);
+      nameButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+      nameButton->setStyleSheet(QStringLiteral(
+        "QPushButton { border: none; background: transparent; "
+        "text-align: left; padding: 1px 2px; color: #202020; }"
+        "QPushButton:hover { color: #0057b8; text-decoration: underline; }"));
+      rowLayout->addWidget(nameButton, 1);
+
+      const QPointer<QCPAbstractPlottable> guardedPlottable(plottable);
+      QObject::connect(checkBox, &QCheckBox::clicked, this,
+        [this, guardedPlottable](bool checked)
+        {
+          if (guardedPlottable)
+          {
+            guardedPlottable->setVisible(checked);
+            if (mPlot)
+              mPlot->replot(QCustomPlot::rpQueuedReplot);
+          }
+        });
+      QObject::connect(nameButton, &QPushButton::clicked, this,
+        [this, guardedPlottable, legendIcon]()
+        {
+          if (!guardedPlottable || !mPlot)
+            return;
+
+          // Clear the previous graph and icon highlight, then select all data
+          // of this plottable and outline its legend icon in blue.
+          for (int j = 0; j < mPlot->plottableCount(); ++j)
+          {
+            if (QCPAbstractPlottable *other = mPlot->plottable(j))
+              other->setSelection(QCPDataSelection());
+          }
+          for (QCPOverlayLegendIcon *icon : mIcons)
+          {
+            if (icon)
+              icon->setHighlighted(icon == legendIcon);
+          }
+
+          // dataCount() is not part of QCPAbstractPlottable. The overlay
+          // highlights QCPGraph instances, whose data container provides size().
+          if (QCPGraph *graph = qobject_cast<QCPGraph*>(guardedPlottable.data()))
+          {
+            const int count = graph->data()->size();
+            if (count > 0)
+              graph->setSelection(QCPDataSelection(QCPDataRange(0, count)));
+          }
+
+          mPlot->replot(QCustomPlot::rpQueuedReplot);
+        });
+
+      mRowsLayout->addWidget(row);
+      mCheckBoxes.append(checkBox);
+      installContextMenuFilters(row);
+    }
+    mRowsLayout->addStretch(1);
+    mContents->adjustSize();
+  }
+
+  void updatePosition()
+  {
+    if (!mPlot || !mPlot->axisRect())
+      return;
+
+    const QRect axisRect = mPlot->axisRect()->rect();
+    const int margin = 8;
+    const int outerMargins = 10; // QCPOverlayLegend's outer layout margins
+    const int rowHeight = qMax(1, mRowsLayout->sizeHint().height());
+    const int contentHeight = rowHeight + 0;
+    const int availableHeight = qMax(1, axisRect.height() - 2 * margin);
+    const bool needsVerticalScrollBar = contentHeight > availableHeight;
+
+    // Size the overlay to the longest displayed name. Keep the icon and
+    // checkbox columns at their fixed widths, and reserve scrollbar space
+    // only when the complete list does not fit in the axis rectangle.
+    int longestNameWidth = 0;
+    const QFontMetrics nameMetrics(font());
+    for (const QString &name : mNames)
+      longestNameWidth = qMax(longestNameWidth, nameMetrics.horizontalAdvance(name));
+
+    const int rowContentsWidth = 30 + 18 + 3 * 2 + longestNameWidth + 8;
+    const int scrollBarWidth = needsVerticalScrollBar
+      ? style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, mScrollArea) : 0;
+    const int width = qMax(90, rowContentsWidth + outerMargins + scrollBarWidth);
+    const int height = qMin(contentHeight + outerMargins, availableHeight);
+
+    mContents->setMinimumSize(qMax(1, width - outerMargins - scrollBarWidth), contentHeight);
+    mScrollArea->setVerticalScrollBarPolicy(needsVerticalScrollBar
+      ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    mScrollArea->setStyleSheet(QStringLiteral(
+      "QScrollArea { background: transparent; border: none; }"
+      "QScrollArea QWidget { background: transparent; }"
+      "QScrollBar:vertical { background: rgb(245,245,245); width: %1px; }"
+      "QScrollBar::handle:vertical { background: #c0c0c0; border-radius: 3px; }"
+      "QScrollBar::handle:vertical:hover { background: #707070; }"
+      //"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 2px; }"
+    ).arg(scrollBarWidth));
+
+    int x = axisRect.left() + margin;
+    int y = axisRect.top() + margin;
+    if (mAlignment & Qt::AlignRight)
+      x = axisRect.right() - width - margin;
+    else if (mAlignment & Qt::AlignHCenter)
+      x = axisRect.left() + (axisRect.width() - width) / 2;
+    if (mAlignment & Qt::AlignBottom)
+      y = axisRect.bottom() - height - margin;
+
+    setGeometry(x, y, width, height);
+    raise();
+  }
+
+  public:
+  void drawPdf(QCPPainter *painter)
+  {
+      mNameButtons.clear();
+    if (!painter)
+      return;
+
+    painter->save();
+
+    // Position the legend in the same location as on screen.
+    painter->translate(geometry().topLeft());
+
+    // Background and frame.
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(palette().window());
+    painter->drawRect(rect());
+
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(QColor(70, 70, 70), 1));
+    painter->drawRect(rect().adjusted(0, 0, -1, -1));
+
+QScrollBar *vScrollBar = mScrollArea->verticalScrollBar();
+
+if (vScrollBar && vScrollBar->isVisible())
+{
+    const QRect r(
+        vScrollBar->mapTo(this, QPoint(0, 0)),
+        vScrollBar->size()
+    );
+
+    painter->save();
+
+    // Track
+    painter->fillRect(r, QColor(245, 245, 245));
+
+    const int range = vScrollBar->maximum() -
+                      vScrollBar->minimum();
+
+    if (range > 0)
+    {
+        const double fraction =
+            double(vScrollBar->pageStep()) /
+            double(range + vScrollBar->pageStep());
+
+        const int handleHeight = qMax(
+            12,
+            int(r.height() * fraction)
+        );
+
+        const double position =
+            double(vScrollBar->value() -
+                   vScrollBar->minimum()) /
+            double(range);
+
+        const int handleY = r.top() +
+            int(position * (r.height() - handleHeight));
+
+        QRect handleRect(
+            r.left() + 2,
+            handleY,
+            r.width() - 4,
+            handleHeight
+        );
+
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor(160, 160, 160));
+        painter->drawRoundedRect(handleRect, 3, 3);
+    }
+
+    painter->restore();
+}
+
+    // Clip drawing to the visible scroll area.
+    const QRect clipRect = mScrollArea->viewport()->geometry();
+    painter->setClipRect(clipRect);
+
+    const QFontMetricsF metrics(font());
+
+    for (int i = 0; i < mPlottables.size(); ++i)
+    {
+      QCPAbstractPlottable *plottable = mPlottables.at(i);
+      if (!plottable || i >= mIcons.size() || i >= mCheckBoxes.size())
+        continue;
+
+      QCPOverlayLegendIcon *icon = mIcons.at(i);
+      QCheckBox *checkBox = mCheckBoxes.at(i);
+      auto *nameButton = mNameButtons.at(i);
+
+      if (!nameButton)
+        continue;
+
+      const QRect iconRect(icon->mapTo(this, QPoint(0, 0)), icon->size());
+      const QRect checkRect(checkBox->mapTo(this, QPoint(0, 0)),
+                            checkBox->size());
+      const QRect nameRect(nameButton->mapTo(this, QPoint(0, 0)),
+                           nameButton->size());
+
+      // Draw the graph icon.
+      painter->save();
+      painter->setClipRect(iconRect, Qt::IntersectClip);
+
+      const QPointF left(iconRect.left() + 2, iconRect.center().y());
+      const QPointF right(iconRect.right() - 2, iconRect.center().y());
+
+      if (QCPGraph *graph = qobject_cast<QCPGraph*>(plottable))
+      {
+        painter->setPen(graph->pen());
+
+        if (graph->lineStyle() != QCPGraph::lsNone)
+          painter->drawLine(left, right);
+
+        //const QCPScatterStyle scatter = graph->scatterStyle();
+        //if (!scatter.isNone())
+        //  scatter.drawShape(painter, iconRect.center());
+      }
+      else
+      {
+        painter->setPen(plottable->pen());
+        painter->drawLine(left, right);
+      }
+
+      if (icon->isHighlighted())
+      {
+        QPen highlightPen(QColor(0, 105, 220), 2);
+        painter->setPen(highlightPen);
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRect(iconRect.adjusted(1, 1, -2, -2));
+      }
+
+      painter->restore();
+
+    // Draw checkbox using the active Qt style
+    QStyleOptionButton option;
+    option.initFrom(checkBox);
+    option.rect = checkRect;
+
+    option.state |= checkBox->isChecked()
+        ? QStyle::State_On
+        : QStyle::State_Off;
+
+    checkBox->style()->drawControl(
+        QStyle::CE_CheckBox, &option, painter, checkBox
+    );
+
+    // Add a 1 pt boundary around the indicator
+    const QRect indicatorRect(
+        checkRect.left() + 1,
+        checkRect.center().y() - 6,
+        13,
+        13
+    );
+
+        painter->save();
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(QColor(70, 70, 70), 1.0));
+        painter->drawRect(indicatorRect);
+        painter->restore();
+
+        // Draw the graph name.
+      painter->setFont(nameButton->font());
+      painter->setPen(nameButton->palette().color(QPalette::ButtonText));
+
+        const QRect textRect = nameRect.adjusted(2, 0, -2, 0);
+        painter->drawText(
+            textRect,
+            Qt::AlignLeft | Qt::AlignVCenter,
+            nameButton->text());
+        }
+
+    painter->restore();
+  }
+  QPointer<QCustomPlot> mPlot;
+  Qt::Alignment mAlignment = Qt::AlignTop | Qt::AlignRight;
+  QScrollArea *mScrollArea;
+  QWidget *mContents;
+  QVBoxLayout *mRowsLayout;
+  QTimer *mTimer = nullptr;
+  QList<QCPAbstractPlottable*> mPlottables;
+  QStringList mNames;
+  QList<QCheckBox*> mCheckBoxes;
+  QList<QCPOverlayLegendIcon*> mIcons;
+};
+
+//==============================================================================
 /*!
   Constructs a QCustomPlot and sets reasonable default values.
 */
@@ -13677,8 +14438,9 @@ QCustomPlot::QCustomPlot(QWidget *parent) :
   yAxis = defaultAxisRect->axis(QCPAxis::atLeft);
   xAxis2 = defaultAxisRect->axis(QCPAxis::atTop);
   yAxis2 = defaultAxisRect->axis(QCPAxis::atRight);
-  legend = new QCPLegend;
+  legend = new QCPLegend();
   legend->setVisible(false);
+
   defaultAxisRect->insetLayout()->addElement(legend, Qt::AlignRight|Qt::AlignTop);
   defaultAxisRect->insetLayout()->setMargins(QMargins(12, 12, 12, 12));
   
@@ -13698,7 +14460,12 @@ QCustomPlot::QCustomPlot(QWidget *parent) :
   mSelectionRect->setLayer(QLatin1String("overlay"));
   
   setViewport(rect()); // needs to be called after mPlotLayout has been created
-  
+
+  // Replace the standard legend visually with a floating, checkable overlay.
+  legend->setVisible(false);
+  auto *overlayLegend = new QCPOverlayLegend(this);
+  overlayLegend->raise();
+
   replot(rpQueuedReplot);
 }
 
@@ -15299,6 +16066,13 @@ bool QCustomPlot::savePdf(const QString &fileName, int width, int height, QCP::E
         mBackgroundBrush.color().alpha() > 0) // draw pdf background color if not white/transparent
       printpainter.fillRect(viewport(), mBackgroundBrush);
     draw(&printpainter);
+
+    QWidget *overlayWidget =
+      findChild<QWidget*>(QStringLiteral("qcpOverlayLegend"));
+
+    if (auto *overlay = dynamic_cast<QCPOverlayLegend*>(overlayWidget))
+      overlay->drawPdf(&printpainter);
+
     printpainter.end();
     success = true;
   }

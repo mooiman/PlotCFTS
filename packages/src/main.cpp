@@ -58,6 +58,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QCoreApplication::setAttribute(Qt::AA_UseStyleSheetPropagationInWidgetStyles, true);
+    app.setAttribute(Qt::AA_DontShowIconsInMenus, false);
 
     QDir exec_dir = QFileInfo(argv[0]).absolutePath();
     QDir startup_dir = QDir::currentPath(); // getcwd(current_dir, FILE_NAME_MAX);

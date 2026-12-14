@@ -34,6 +34,9 @@
     <ClCompile Include="src\plotcfts_version.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="generated\qrc_Resource.cpp">
+      <Filter>Generated Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\cf_time_series.h">
@@ -79,5 +82,6 @@
     <CustomBuild Include="include\qcustomplot.h">
       <Filter>Header Files</Filter>
     </CustomBuild>
+    <CustomBuild Include="resources\Resource.qrc" />
   </ItemGroup>
 </Project>
