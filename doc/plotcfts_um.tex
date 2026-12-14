@@ -4,7 +4,7 @@
 \newcommand{\plotcfts}{PlotCFTS\xspace}
 \newcommand{\qcustomplot}{QCustomPlot\xspace}
 \newcommand{\netcdf}{netCDF\xspace}
-\newcommand{\cfstandard}{Climate and Forecast 1.7 standard\xspace}
+\newcommand{\cfstandard}{\textit{Climate and Forecast 1.7 Convention}\xspace}
 
 \usepackage{xstring}
 \usepackage{catchfile}
@@ -28,7 +28,6 @@
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{pictures/main.png}
-    \caption{Main window of PlotCFTS (\textbf{Plot} \textbf{C}limate and \textbf{F}orecast \textbf{T}ime \textbf{S}eries)}
 \end{figure}
 
 \newpage
@@ -296,7 +295,7 @@ When pressing the right mouse button in the legend area, the legend area can be 
 \subparagraph*{Context menu}
 The context menu may have four items:
 \begin{enumerate}
-    \item \textbf{Legend item: $\ast$}\newline
+    \item \textbf{Legend item: <\textit{item name}>}\newline
     This item cannot be selected.
     If a graph is selected the name of the location as presented in the legend is shown.
     This context menu entry is useful when the plot area contains a lot of graphs and the number of legend entries is larger then the legend area.
@@ -329,7 +328,7 @@ To be able to change the name of a lable, double click on the following lables:
 
 %------------------------------------------------------------------------------
 \subsection{Multiple y-axis}
-When multiple axis are needed each y-axis label gets a prefix, this label will also be visible as prefix in the legend.
+When multiple axis are needed each $y$-axis label gets a prefix, this label will also be visible as prefix in the legend.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{pictures/multiple_yaxis.png}

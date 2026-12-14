@@ -322,7 +322,7 @@ void MainWindow::openFile(QFileInfo ncfile, FILE_TYPE type)
             if (resized != nullptr)
                 this->openedUgridFile = resized;
         }
-        QMessageBox::information(this, QString(getprogramstring_plotcfts()) + " - Information",
+        QMessageBox::warning(this, QString(getprogramstring_plotcfts()) + " - Warning",
             QObject::tr("File is not opened:\n%1").arg(ncfile.absoluteFilePath()));
     }
     STOP_TIMER(openFile)
