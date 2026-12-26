@@ -6753,12 +6753,19 @@ QString QCPAxisTickerDateTime::getTickLabel(double tick, const QLocale &locale, 
   {
       if (floor(tick) - tick == 0.0)
       {
-          QString mDateTimeFormat_tmp = "hh:mm:ss\ndd MMM yyyy";
-          return locale.toString(keyToDateTime(tick).toTimeSpec(mDateTimeSpec), mDateTimeFormat_tmp);  // janm
+          QString mDateTimeFormat_tmp = "hh:mm:ss\ndd MMM yyyy";  // janm
+          return locale.toString(
+              keyToDateTime(tick).toTimeZone(QTimeZone::UTC),  // QTimeZone::systemTimeZone()
+              mDateTimeFormat_tmp
+          );
+
       }
       else
       {
-          return locale.toString(keyToDateTime(tick).toTimeSpec(mDateTimeSpec), mDateTimeFormat);  // janm
+          return locale.toString(
+              keyToDateTime(tick).toTimeZone(QTimeZone::UTC),  // QTimeZone::systemTimeZone()
+              mDateTimeFormat
+          );
       }
   }
 # else
